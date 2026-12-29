@@ -16,6 +16,9 @@
 		"url": "https://github.com/Obelism/react-svg"
 	},
 	"main": "./dist/index.cjs",
+	"bin": {
+		"react-svg": "./dist/bin/react-svg.js"
+	},
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",

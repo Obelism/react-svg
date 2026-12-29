@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **`react-svg generate`**, a CLI that writes the svg map from a folder of
+  svg files. It walks the folder recursively, keys each entry by its path
+  without the `.svg` extension (`arrow-back`, `social/x`) and takes the
+  dimensions from the file's root `<svg>` — its absolute `width`/`height`, or
+  else its `viewBox`. The output is sorted and deterministic, so
+  `--check` can verify a committed map in CI. Entries carry no `alt` text; add
+  it by spreading the generated map in your own config. Nothing about loading
+  or rendering svgs changes, and the library's exports are untouched.
+
 ## 3.0.2
 
 ### Fixed

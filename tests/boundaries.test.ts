@@ -77,6 +77,22 @@ describe("package boundaries", () => {
 		})
 	})
 
+	it("keeps node: imports out of every library chunk", () => {
+		// The CLI under dist/bin is the only entry allowed to reach node:; the
+		// library also runs in browsers and edge runtimes.
+		const libraryChunks = readdirSync(DIST).filter((name) =>
+			/\.(?:js|mjs|cjs)$/.test(name),
+		)
+
+		expect(libraryChunks.length).toBeGreaterThan(0)
+
+		for (const chunk of libraryChunks) {
+			expect(read(chunk), `${chunk} reaches node: imports`).not.toMatch(
+				/["']node:/,
+			)
+		}
+	})
+
 	it("keeps the internals off the public surface", () => {
 		const types = read("index.d.ts")
 
