@@ -3,6 +3,7 @@
 import type React from "react"
 import { memo, useContext } from "react"
 
+import { canReferenceDirectly } from "../_shared/canReferenceDirectly"
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
 import {
 	contextDefinesSvg,
@@ -11,10 +12,12 @@ import {
 } from "../config/SvgConfigContext"
 import type {
 	SvgConfig,
+	SvgEntry,
 	SvgMap,
 	SvgRenderer,
 	SvgRenderMap,
 } from "../config/types"
+import { DirectSvg } from "./DirectSvg"
 import { InlineSvg } from "./InlineSvg"
 import { LinkedSvg } from "./LinkedSvg"
 import { SvgImage } from "./SvgImage"
@@ -30,6 +33,21 @@ const BUILT_IN_RENDERERS: Record<string, SvgRenderer<SvgMap>> = {
 	link: LinkedSvg,
 	inline: InlineSvg,
 	external: SvgImage,
+}
+
+const pickRenderer = (
+	type: string,
+	entry: SvgEntry,
+	url: string,
+	onLoad: (() => void) | undefined,
+	useInlineFallback: boolean,
+	svgRenderers: Record<string, SvgRenderer<SvgMap>> | undefined,
+): SvgRenderer<SvgMap> | undefined => {
+	if (type === "link" && canReferenceDirectly(entry, url, onLoad)) {
+		return DirectSvg
+	}
+	if (type === "link" && useInlineFallback) return InlineSvg
+	return BUILT_IN_RENDERERS[type] || svgRenderers?.[type]
 }
 
 export type SvgProps<
@@ -102,15 +120,19 @@ const SvgComponent = memo(
 		// knows how a key becomes a url.
 		const url = resolveSvgUrl(resolvedConfig, key)
 
-		// Without a definition in the provider a link render would stay empty.
-		const linkWithoutDefinition =
-			type === "link" &&
+		const useInlineFallback =
 			!!config &&
+			type === "link" &&
 			!contextDefinesSvg(contextConfig, resolvedConfig, key)
 
-		const Renderer = linkWithoutDefinition
-			? InlineSvg
-			: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
+		const Renderer = pickRenderer(
+			String(type),
+			entry,
+			url,
+			onLoad,
+			useInlineFallback,
+			svgRenderers,
+		)
 
 		if (!Renderer) {
 			if (process.env.NODE_ENV !== "production") {

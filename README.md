@@ -121,6 +121,7 @@ This is the key/value store for all SVGs you want in your application. The provi
 - `x` {number} - (optional) Horizontal start position of the SVG Viewbox
 - `y` {number} - (optional) Vertical start position of the SVG Viewbox
 - `alt` {string} - (optional) SVG alt text, rendered as the `<title>` of `link` and `inline` svgs. Leave it empty for decorative usage: no `<title>` is rendered then, so pass `aria-hidden` to hide the svg from assistive tech
+- `id` {string} - (optional) The id on the svg file's root element. Set it to let `type="link"` point straight at the file instead of fetching it into the definitions block; see [Direct references](#direct-references). Ignored by `inline`, `external` and custom renderers. A directly referenced file is parsed as strict XML by the browser, where the fetched path is forgiving: a missing `xmlns`, a bare `&` or another XML error makes it render blank, so set this only on files that are well-formed XML
 
 #### rootFolder
 
@@ -202,7 +203,7 @@ Specific arguments;
 Type of rendering the SVG;
 
 - `external` - Renders an image tag and links to the path of the SVG
-- `link` (default) - Lazy loads the SVG in the provider and links it up using the id.
+- `link` (default) - Lazy loads the SVG in the provider and links it up using the id. An entry with an `id` points straight at the file instead; see [Direct references](#direct-references).
 - `inline` - Lazy loads the SVG in the component
 
 #### svg
@@ -374,6 +375,37 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 Rendering a `<link rel="preload">` element by hand works too, but React emits the tag **twice** — once hoisted as a resource and once literally — so prefer `preload()` where you have it. (It renders `crossorigin=""`, which is the same anonymous state as `crossorigin="anonymous"`.)
 
 Only do this for a handful of critical, above-the-fold icons — preloading everything defeats the point of `link`/`inline` lazily fetching icons on demand. For a purely instant first paint regardless of caching, `type="external"` (a plain `<img>`) avoids the JS fetch step entirely, since the browser's preload scanner can pick it up on its own.
+
+### Direct references
+
+`type="link"` normally fetches an svg into the definitions block and points a `<use>` at a definition there. Give an entry an `id` — the id that is already on its file's root `<svg>` — and the `<use>` points straight at the file instead: `<use href="/icons/arrow.svg#icon">`.
+
+```tsx
+svgMap: {
+    arrow: { path: "/icons/arrow.svg", width: 24, height: 24, id: "icon" },
+}
+```
+
+The browser then loads the file itself, so:
+
+- no JS fetch and no definitions block entry — the `<use>` is in the server-rendered HTML, so the icon paints without waiting for hydration;
+- one request per file, and only for files a page actually renders, as with the definitions block;
+- the `<use>` can point at the file with no provider above it, and never falls back to an inline render;
+- inherited styling still reaches the file's parts: `currentColor`, CSS variables, inherited `fill`, the root's presentation attributes, width/height and the viewBox origin all work.
+
+What it does not do, measured in Chrome 161, Firefox 162 and WebKit 27.2:
+
+- **Nothing that uses `url(#…)`** — gradients, patterns, masks, clip paths, filters — renders in Safari/WebKit, so leave those files on the definitions block.
+- **Firefox and WebKit ignore a `<style>` element in the file and don't run SMIL animations.** Chrome runs both.
+- **A missing file stays blank.** There is no fetch for the store to retry and nothing logged in development — the browser silently draws nothing for a 404. Use a url you know exists.
+- **Cross-origin files are blocked** in all three browsers. The file has to be served from the same origin as the page.
+- **No fragment, no render in Firefox.** The `id` must be on the file's root `<svg>`; an id further down the file won't do.
+- **`onLoad` is not supported.** Firefox fires no load or error event on a `<use>` pointing at a file. Passing `onLoad` falls back to the definitions block so the callback still fires.
+- **Absolute and protocol-relative urls fall back too.** A file behind another origin (`https:` and other schemes, `data:`, or a `//` url) can't be referenced this way, so the entry stays on the definitions block.
+- **Page CSS can't select the file's inner parts.** Your stylesheet has no access to anything inside the referenced file — style it through inherited properties and CSS variables, the way you would a shadow DOM. An `inline` render is the one to pick when you need to target inner elements.
+- **The file is parsed as strict XML, unlike the fetched path.** The browser parses a directly referenced file as XML; the fetched path goes through a forgiving parser. A missing `xmlns`, a bare `&`, or any other XML error makes a directly referenced file render blank. Leave those files on the definitions block or fix the XML first.
+
+The decision is made per render from the entry, the resolved url and `onLoad`: an entry with an `id` whose url is relative and that is rendered without `onLoad` uses a direct reference. Everything else behaves as before. `inline`, `external` and custom renderers ignore `id`.
 
 ### Types
 

@@ -94,6 +94,58 @@ describe("plain components", () => {
 	})
 })
 
+const DIRECT_SVG_MAP = {
+	arrowBack: { width: 800, height: 800, id: "icon" },
+}
+
+describe("a direct reference entry", () => {
+	it("accepts an id on an svg entry", () => {
+		const {
+			Svg: DirectSvg,
+			SvgProvider,
+			config,
+		} = setupReactSvg({
+			svgMap: DIRECT_SVG_MAP,
+			rootFolder: "/icons",
+		})
+
+		const _valid = (
+			<SvgProvider config={config}>
+				<DirectSvg svg="arrowBack" type="link" />
+			</SvgProvider>
+		)
+	})
+
+	it("keeps id optional", () => {
+		const {
+			Svg: PlainSvg,
+			SvgProvider,
+			config,
+		} = setupReactSvg({
+			svgMap: { arrowBack: { width: 800, height: 800 } },
+			rootFolder: "/icons",
+		})
+
+		const _valid = (
+			<SvgProvider config={config}>
+				<PlainSvg svg="arrowBack" type="link" />
+			</SvgProvider>
+		)
+	})
+
+	it("types id on SvgEntry as an optional string", () => {
+		expectTypeOf<{ width: number; height: number; id: string }>().toExtend<
+			import("../dist/index").SvgEntry
+		>()
+		expectTypeOf<{ width: number; height: number }>().toExtend<
+			import("../dist/index").SvgEntry
+		>()
+		expectTypeOf<import("../dist/index").SvgEntry["id"]>().toEqualTypeOf<
+			string | undefined
+		>()
+	})
+})
+
 // The shape a generated svg map has: compact plain data, every entry with the
 // same literal dimensions and no `alt`.
 const GENERATED_SVG_MAP = {

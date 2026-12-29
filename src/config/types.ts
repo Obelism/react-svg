@@ -12,6 +12,11 @@ export type SvgEntry = {
 	x?: number
 	y?: number
 	alt?: string
+	/**
+	 * The id on the svg file's root element. Set it to let a `link` render
+	 * point straight at the file. See docs/adr/0006.
+	 */
+	id?: string
 }
 
 /** The declared set of svgs an application can render, keyed by name. */

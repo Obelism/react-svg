@@ -13,7 +13,9 @@ _Avoid_: icon set, sprite map, registry
 
 **Svg entry**:
 What a single key in the svg map maps to — the intrinsic dimensions of one SVG,
-plus optionally where to find it and what it depicts.
+plus optionally where to find it, what it depicts, and the `id` on the file's
+root element. That `id` is what lets a link render point at the file directly
+instead of at the definitions block; it is never rendered onto the element.
 _Avoid_: svg config, icon definition, svg data
 
 **Svg options**:
@@ -59,7 +61,12 @@ _Avoid_: mode, variant, strategy, loading method
 **Link**:
 The render type that fetches an SVG once into the definitions block and
 references it wherever it appears. One copy in the DOM, many places on screen,
-each still responsive to inherited styling.
+each still responsive to inherited styling. *Direct reference*: a link render
+of an svg entry with an `id` and a relative url, and without `onLoad`, which
+skips both the fetch and the definitions block and has the `<use>` point at the
+file itself; the browser loads it, still one request per file and still
+inheriting styling. Not a fourth render type: `type` stays `link`, and only
+link uses the entry's `id`.
 _Avoid_: reference, use, sprite
 
 **Inline**:
