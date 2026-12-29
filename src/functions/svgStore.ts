@@ -23,10 +23,14 @@ export type SvgMarkup = Readonly<{ __html: string }>
 const RETRY_BASE_MS = 1_000
 const MAX_RETRIES = 3
 
+const hasOwn = (target: object, key: string): boolean =>
+	// biome-ignore lint/suspicious/noPrototypeBuiltins: the ES2018 target has no built-in own-property check
+	Object.prototype.hasOwnProperty.call(target, key)
+
 /** Topic-keyed, so a subscriber only hears about what it asked for. */
 const topics = new Map<string, Set<Listener>>()
 
-const subscribe = (topic: string, listener: Listener) => {
+const subscribe = (topic: string, listener: Listener): (() => void) => {
 	let listeners = topics.get(topic)
 	if (!listeners) {
 		listeners = new Set()
@@ -41,39 +45,44 @@ const subscribe = (topic: string, listener: Listener) => {
 	}
 }
 
-const emit = (topic: string) => {
+const emit = (topic: string): void => {
 	const listeners = topics.get(topic)
 	if (!listeners) return
 	for (const listener of [...listeners]) listener()
 }
 
+const hasSubscribers = (topic: string): boolean =>
+	(topics.get(topic)?.size ?? 0) > 0
+
 const markupByUrl = new Map<string, SvgMarkup>()
 const inFlight = new Set<string>()
 
-const retryDelay = (retries: number) =>
+const retryDelay = (retries: number): number =>
 	RETRY_BASE_MS * 2 ** (retries - 1) * (1 + Math.random() / 2)
 
-const loadSvg = (url: string) => {
+const loadSvg = (url: string): void => {
 	if (markupByUrl.has(url) || inFlight.has(url)) return
 	inFlight.add(url)
 
 	let retries = 0
 
-	const attempt = () => {
+	const attempt = (): void => {
 		svgFetcher(url).then(
-			(markup) => {
+			(markup): void => {
 				inFlight.delete(url)
 				markupByUrl.set(url, Object.freeze({ __html: markup }))
 				emit(url)
 			},
-			(error: Error) => {
-				if (
-					shouldRetrySvgFetch(error) &&
-					retries < MAX_RETRIES &&
-					(topics.get(url)?.size ?? 0) > 0
-				) {
+			(error: Error): void => {
+				if (shouldRetrySvgFetch(error) && retries < MAX_RETRIES) {
 					retries++
-					setTimeout(attempt, retryDelay(retries))
+					setTimeout((): void => {
+						if (!hasSubscribers(url)) {
+							inFlight.delete(url)
+							return
+						}
+						attempt()
+					}, retryDelay(retries))
 					return
 				}
 				inFlight.delete(url)
@@ -85,26 +94,29 @@ const loadSvg = (url: string) => {
 	attempt()
 }
 
+/** Asks for the markup of `url` to be loaded once mounted. */
+export const useSvgLoad = (url: string): void => {
+	useEffect((): void => {
+		loadSvg(url)
+	}, [url])
+}
+
 /**
- * The stored markup for `url`. The snapshot is the same frozen object for as
- * long as the markup is, so a re-render never hands the group a new value and
- * React leaves its `innerHTML` alone. Server snapshot `undefined` on purpose:
- * nothing is cached on the server, and the client's first render has to match
- * the server HTML even when the store is warm.
+ * The stored markup for `url`, as one frozen object per url so React never
+ * re-parses the group's contents on a re-render.
  */
 export const useSvgMarkup = (url: string): SvgMarkup | undefined => {
 	const markup = useSyncExternalStore(
 		useCallback(
-			(onStoreChange: () => void) => subscribe(url, onStoreChange),
+			(onStoreChange: () => void): (() => void) =>
+				subscribe(url, onStoreChange),
 			[url],
 		),
-		() => markupByUrl.get(url),
-		() => undefined,
+		(): SvgMarkup | undefined => markupByUrl.get(url),
+		(): undefined => undefined,
 	)
 
-	useEffect(() => {
-		loadSvg(url)
-	}, [url])
+	useSvgLoad(url)
 
 	return markup
 }
@@ -113,7 +125,10 @@ type LinkedSet = { keys: Set<string>; version: number }
 
 const linkedSets = new Map<string, LinkedSet>()
 
-const getLinkedSet = (namespace: string): LinkedSet => {
+const getLinkedSet = (namespace: string): LinkedSet | undefined =>
+	linkedSets.get(namespace)
+
+const linkedSetOf = (namespace: string): LinkedSet => {
 	let set = linkedSets.get(namespace)
 	if (!set) {
 		set = { keys: new Set(), version: 0 }
@@ -122,56 +137,55 @@ const getLinkedSet = (namespace: string): LinkedSet => {
 	return set
 }
 
-const setTopic = (namespace: string) => `${namespace}\u0000`
-const linkTopic = (namespace: string, svg: string, url: string) =>
+const linkedSetTopic = (namespace: string): string => `${namespace}\u0000`
+const linkTopic = (namespace: string, svg: string, url: string): string =>
 	`${namespace}\u0000${svg}\u0000${url}`
 
-/** One member of the linked set, ready for the definitions block to render. */
 export type LinkedSvgEntry = {
 	key: string
 	id: string
 	url: string
 }
 
-/**
- * What a single linked svg needs: the id to point a `<use>` at, whether its
- * markup has arrived, and how to add itself to the set.
- */
-export const useLinkedSvg = (svg: string, url: string) => {
+export const useLinkedSvg = (
+	svg: string,
+	url: string,
+): { id: string; loaded: boolean; register: () => void } => {
 	const { namespace } = useSvgConfig()
-	const linkedSet = getLinkedSet(namespace)
 
-	const loaded = useCallback(
-		() => linkedSet.keys.has(svg) && markupByUrl.has(url),
-		[linkedSet, svg, url],
+	const getLoaded = useCallback(
+		(): boolean =>
+			!!getLinkedSet(namespace)?.keys.has(svg) && markupByUrl.has(url),
+		[namespace, svg, url],
 	)
 
-	const isLoaded = useSyncExternalStore(
+	const loaded = useSyncExternalStore(
 		useCallback(
-			(onStoreChange: () => void) => {
+			(onStoreChange: () => void): (() => void) => {
 				const unsubscribers = [
 					subscribe(linkTopic(namespace, svg, url), onStoreChange),
 					subscribe(url, onStoreChange),
 				]
-				return () => {
+				return (): void => {
 					for (const unsubscribe of unsubscribers) unsubscribe()
 				}
 			},
 			[namespace, svg, url],
 		),
-		loaded,
-		() => false,
+		getLoaded,
+		(): false => false,
 	)
 
-	const register = useCallback(() => {
-		if (linkedSet.keys.has(svg)) return
-		linkedSet.keys.add(svg)
-		linkedSet.version++
+	const register = useCallback((): void => {
+		const set = linkedSetOf(namespace)
+		if (set.keys.has(svg)) return
+		set.keys.add(svg)
+		set.version++
 		emit(linkTopic(namespace, svg, url))
-		emit(setTopic(namespace))
-	}, [linkedSet, namespace, svg, url])
+		emit(linkedSetTopic(namespace))
+	}, [namespace, svg, url])
 
-	return { id: getSvgId(namespace, svg), loaded: isLoaded, register }
+	return { id: getSvgId(namespace, svg), loaded, register }
 }
 
 /**
@@ -184,26 +198,28 @@ export const useLinkedSvg = (svg: string, url: string) => {
 export const useLinkedSvgs = (): LinkedSvgEntry[] => {
 	const config = useSvgConfig()
 	const { namespace } = config
-	const linkedSet = getLinkedSet(namespace)
 
 	const version = useSyncExternalStore(
 		useCallback(
-			(onStoreChange: () => void) =>
-				subscribe(setTopic(namespace), onStoreChange),
+			(onStoreChange: () => void): (() => void) =>
+				subscribe(linkedSetTopic(namespace), onStoreChange),
 			[namespace],
 		),
-		() => linkedSet.version,
-		() => 0,
+		(): number => getLinkedSet(namespace)?.version ?? 0,
+		(): 0 => 0,
 	)
 
-	return useMemo(() => {
-		void version
-		return [...linkedSet.keys]
-			.filter((key) => Object.hasOwn(config.svgMap, key))
-			.map((key) => ({
-				key,
-				id: getSvgId(namespace, key),
-				url: resolveSvgUrl(config, key),
-			}))
-	}, [version, config, namespace, linkedSet])
+	return useMemo((): LinkedSvgEntry[] => {
+		const set = getLinkedSet(namespace)
+		if (version === 0 || !set) return []
+		return [...set.keys]
+			.filter((key) => hasOwn(config.svgMap, key))
+			.map(
+				(key): LinkedSvgEntry => ({
+					key,
+					id: getSvgId(namespace, key),
+					url: resolveSvgUrl(config, key),
+				}),
+			)
+	}, [version, config, namespace])
 }
