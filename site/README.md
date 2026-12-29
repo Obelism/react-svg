@@ -1,6 +1,6 @@
 # svg.obelism.studio
 
-The site of [`@obelism/react-svg`](../README.md): a static [Stet](https://stet.obelism.studio) app, not part of the npm package. Build the library first (`npm ci && npm run build` in the repo root).
+The site of [`@obelism/react-svg`](../README.md): a static [Stet](https://stet.obelism.studio) app, not part of the npm package. It installs the library from npm, so a page about a new feature waits for its release. A push to `main` that changes `site/` deploys it.
 
 | Command             | What                                        |
 | ------------------- | ------------------------------------------- |
