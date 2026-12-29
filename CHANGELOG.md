@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 3.1.0
 
 ### Added
 
@@ -15,9 +15,19 @@
 
 ### Changed
 
+- **SWR is gone; svg markup and the linked set live in an internal store.**
+  An application-level `<SWRConfig value={{ fetcher }}>` used to be called for
+  this library's internal keys and its JSON answer overwrote the linked set, so
+  linked svgs vanished from the definitions block. The store now fetches,
+  caches and retries on its own. `swr` is no longer a peer dependency, and
+  `use-sync-external-store` is a regular dependency so React 17 keeps working.
+  No API changes: same exports, same props, same definition ids.
+
+### Fixed
+
 - **A `type="link"` svg rendered with only a `config` prop shows its svg.** With
-  no provider, or one whose namespace differs or whose svg map lacks the key,
-  it used to render an empty `<svg>`; it now falls back to an inline render,
+  no provider, or one whose namespace differs or whose svg map lacks the key
+  or points it at another file, it used to render an empty `<svg>`; it now falls back to an inline render,
   which is what the provider-less escape hatch promised. Same-config providers
   are unaffected.
 - **A 200 that is an HTML document is never injected as svg markup.** An SPA
@@ -27,19 +37,13 @@
 - **Ids inside different svg files no longer collide.** An id that a file both
   declares and references — gradients, masks, clip paths, filters — is renamed
   per file when the markup is stored. Unreferenced ids are untouched. Class
-  names in `<style>` blocks are not scoped.
+  names in `<style>` blocks are not scoped. ⚠️ CSS or scripts that target an
+  id the file also references itself have to follow the new name.
 - **An `onLoad` that sets state no longer loops.** The link and external
   renders re-fired `onLoad` on every render when the callback changed identity,
   and an external render could fire it twice, once from `complete` and once
   from the load event. All three render types now fire `onLoad` once per svg,
   and again when the svg changes.
-- **SWR is gone; svg markup and the linked set live in an internal store.**
-  An application-level `<SWRConfig value={{ fetcher }}>` used to be called for
-  this library's internal keys and its JSON answer overwrote the linked set, so
-  linked svgs vanished from the definitions block. The store now fetches,
-  caches and retries on its own. `swr` is no longer a peer dependency, and
-  `use-sync-external-store` is a regular dependency so React 17 keeps working.
-  No API changes: same exports, same props, same ids.
 
 ## 3.0.2
 
