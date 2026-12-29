@@ -2,6 +2,7 @@
 
 import { memo, useEffect, useRef } from "react"
 import type { SvgMap, SvgRendererProps } from "../config/types"
+import { useOnLoadOnce } from "../functions/useOnLoadOnce"
 
 export type SvgImageProps<SvgMapT extends SvgMap = SvgMap> =
 	SvgRendererProps<SvgMapT>
@@ -26,10 +27,13 @@ export const SvgImage = memo(
 		...rest
 	}: SvgImageProps) => {
 		const imgRef = useRef<HTMLImageElement>(null)
+		const notifyLoaded = useOnLoadOnce(url, onLoad)
 
+		// An image served from memory can be complete before its load listener
+		// is attached, so check on mount as well.
 		useEffect(() => {
-			if (imgRef?.current?.complete && onLoad) onLoad()
-		}, [onLoad])
+			if (imgRef.current?.complete) notifyLoaded()
+		}, [notifyLoaded])
 
 		// A plain <img> on purpose: the external render type exists to hand the
 		// svg to the browser as a file. Framework image components re-encode and
@@ -37,7 +41,7 @@ export const SvgImage = memo(
 		return (
 			<img
 				{...rest}
-				onLoad={onLoad}
+				onLoad={notifyLoaded}
 				ref={imgRef}
 				style={{
 					aspectRatio: `${entry.width}/${entry.height}`,

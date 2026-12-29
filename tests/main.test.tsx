@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import setupReactSvg, {
@@ -523,6 +524,31 @@ describe("Svg / SvgProvider as plain components", () => {
 	})
 })
 
+const StateSettingCounter = ({
+	type,
+	SvgComponent,
+	calls,
+}: {
+	type: "inline" | "link" | "external"
+	SvgComponent: typeof Svg
+	calls: () => void
+}) => {
+	const [count, setCount] = useState(0)
+	return (
+		<>
+			<span data-count={count} />
+			<SvgComponent
+				type={type}
+				svg="icon"
+				onLoad={() => {
+					calls()
+					setCount((value) => value + 1)
+				}}
+			/>
+		</>
+	)
+}
+
 describe("onLoad", () => {
 	// Each case gets its own namespace *and* rootFolder. The linked set is shared
 	// by namespace and the fetched markup is cached by url, so two cases sharing
@@ -795,4 +821,42 @@ describe("onLoad", () => {
 		})
 		expect(deadFetch).not.toHaveBeenCalled()
 	})
+
+	it.each(["inline", "link", "external"] as const)(
+		"fires a %s onLoad once when it sets state",
+		async (type) => {
+			const {
+				Svg: BoundSvg,
+				SvgProvider: Provider,
+				config,
+			} = makeConfig(`state-${type}`)
+			const calls = vi.fn()
+
+			const { container } = render(
+				<Provider config={config}>
+					<StateSettingCounter
+						type={type}
+						SvgComponent={BoundSvg}
+						calls={calls}
+					/>
+				</Provider>,
+			)
+			if (type === "external") {
+				fireEvent.load(container.querySelector("img") as HTMLImageElement)
+			}
+
+			await waitFor(() => {
+				expect(
+					container.querySelector("[data-count]")?.getAttribute("data-count"),
+				).toBe("1")
+			})
+			await new Promise((resolve) => setTimeout(resolve, 30))
+
+			expect(calls).toHaveBeenCalledTimes(1)
+			if (type === "external") {
+				fireEvent.load(container.querySelector("img") as HTMLImageElement)
+				expect(calls).toHaveBeenCalledTimes(1)
+			}
+		},
+	)
 })

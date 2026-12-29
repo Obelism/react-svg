@@ -3,6 +3,7 @@
 import { memo, useEffect } from "react"
 import type { SvgMap, SvgRendererProps } from "../config/types"
 import { useLinkedSvg, useSvgLoad } from "../functions/svgStore"
+import { useOnLoadOnce } from "../functions/useOnLoadOnce"
 import { BaseSvg } from "./BaseSvg"
 
 export type LinkedSvgProps<SvgMapT extends SvgMap = SvgMap> =
@@ -28,6 +29,7 @@ export const LinkedSvg = memo(
 		...rest
 	}: LinkedSvgProps) => {
 		const { id, loaded, register } = useLinkedSvg(String(svg), url)
+		const notifyLoaded = useOnLoadOnce(url, onLoad)
 
 		useEffect(() => {
 			register()
@@ -35,9 +37,8 @@ export const LinkedSvg = memo(
 		useSvgLoad(url)
 
 		useEffect(() => {
-			if (!onLoad || !loaded) return
-			onLoad()
-		}, [onLoad, loaded])
+			if (loaded) notifyLoaded()
+		}, [loaded, notifyLoaded])
 
 		return (
 			<BaseSvg {...rest} entry={entry} alt={alt}>
