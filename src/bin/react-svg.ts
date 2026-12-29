@@ -1,4 +1,4 @@
-import { runCli } from "../cli/generateSvgMap"
+import { runCli } from "../cli/run"
 
 runCli(process.argv.slice(2), {
 	stdout: (text) => process.stdout.write(`${text}\n`),

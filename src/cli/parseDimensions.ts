@@ -1,10 +1,10 @@
-export type Dimensions = {
-	width: number
-	height: number
-}
+import type { SvgEntry } from "../config/types"
+
+export type Dimensions = Pick<SvgEntry, "width" | "height">
 
 export type DimensionsResult = { dimensions: Dimensions } | { error: string }
 
+const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i
 const ABSOLUTE_LENGTH = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:px)?$/i
 
 const isSpace = (char: string | undefined): boolean =>
@@ -40,6 +40,15 @@ const skipDoctype = (source: string, start: number): number => {
 			if (char === quote) quote = undefined
 		} else if (char === '"' || char === "'") {
 			quote = char
+		} else if (source.startsWith("<!--", scan)) {
+			scan = skipComment(source, scan)
+			if (scan === -1) return -1
+			continue
+		} else if (source.startsWith("<?", scan)) {
+			const end = source.indexOf("?>", scan + 2)
+			if (end === -1) return -1
+			scan = end + 2
+			continue
 		} else if (char === "[") {
 			depth++
 		} else if (char === "]") {
@@ -53,10 +62,6 @@ const skipDoctype = (source: string, start: number): number => {
 	return -1
 }
 
-/**
- * Index of the `<` that opens the root element, or -1. Skips the BOM, XML
- * declaration, doctype, comments and whitespace that may precede it.
- */
 const rootStart = (source: string): number => {
 	let at = 0
 
@@ -82,7 +87,6 @@ const rootStart = (source: string): number => {
 
 type OpenTag = { name: string; attributes: Record<string, string> }
 
-/** Reads the tag opened at `start`, collecting attributes, or null if malformed. */
 const parseOpenTag = (source: string, start: number): OpenTag | null => {
 	let scan = start + 1
 	while (isNameChar(source[scan])) scan++
@@ -119,7 +123,6 @@ const parseOpenTag = (source: string, start: number): OpenTag | null => {
 	}
 }
 
-/** A number from an absolute length (unitless or px), or null. */
 const parseAbsoluteLength = (value: string | undefined): number | null => {
 	if (value === undefined) return null
 	const match = ABSOLUTE_LENGTH.exec(value.trim())
@@ -128,13 +131,21 @@ const parseAbsoluteLength = (value: string | undefined): number | null => {
 	return Number.isFinite(number) ? number : null
 }
 
+const parseNumber = (value: string): number | null => {
+	const trimmed = value.trim()
+	if (!NUMBER.test(trimmed)) return null
+	const number = Number(trimmed)
+	return Number.isFinite(number) ? number : null
+}
+
 const parseViewBox = (value: string | undefined): Dimensions | null => {
 	if (value === undefined) return null
 	const parts = value.trim().split(/[\s,]+/)
 	if (parts.length !== 4) return null
-	const numbers = parts.map(Number)
-	if (numbers.some((number) => !Number.isFinite(number))) return null
-	const [, , width, height] = numbers as [number, number, number, number]
+	const numbers = parts.map(parseNumber)
+	if (numbers.some((number) => number === null)) return null
+	const width = numbers[2] as number
+	const height = numbers[3] as number
 	if (width <= 0 || height <= 0) return null
 	return { width, height }
 }
@@ -152,10 +163,14 @@ const fallsBackToViewBox = (
 const describe = (value: string | undefined): string =>
 	value === undefined ? "missing" : `"${value.trim()}"`
 
-/**
- * The width and height an svg entry should declare for a file, read from its
- * root `<svg>` element.
- */
+const sized = (
+	message: string,
+	width: string | undefined,
+	height: string | undefined,
+): { error: string } => ({
+	error: `${message}; got width=${describe(width)} height=${describe(height)}`,
+})
+
 export const parseDimensions = (source: string): DimensionsResult => {
 	const document = source.charCodeAt(0) === 0xfeff ? source.slice(1) : source
 	const start = rootStart(document)
@@ -176,13 +191,13 @@ export const parseDimensions = (source: string): DimensionsResult => {
 		const width = parseAbsoluteLength(widthAttr)
 		const height = parseAbsoluteLength(heightAttr)
 		if (width === null || height === null)
-			return {
-				error: `width/height must be absolute numbers (unitless or px); got width=${describe(widthAttr)} height=${describe(heightAttr)}`,
-			}
+			return sized(
+				"width/height must be absolute numbers (unitless or px)",
+				widthAttr,
+				heightAttr,
+			)
 		if (width <= 0 || height <= 0)
-			return {
-				error: `width/height must be positive; got width=${describe(widthAttr)} height=${describe(heightAttr)}`,
-			}
+			return sized("width/height must be positive", widthAttr, heightAttr)
 		return { dimensions: { width, height } }
 	}
 
@@ -196,7 +211,5 @@ export const parseDimensions = (source: string): DimensionsResult => {
 		}
 	}
 
-	return {
-		error: `width and height must both be set; got width=${describe(widthAttr)} height=${describe(heightAttr)}`,
-	}
+	return sized("width and height must both be set", widthAttr, heightAttr)
 }

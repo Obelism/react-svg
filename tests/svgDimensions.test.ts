@@ -66,6 +66,22 @@ describe("parseDimensions", () => {
 			})
 		})
 
+		it("uses the same strict decimal grammar as width/height, without px", () => {
+			expect(dims('<svg viewBox="0 0 1.5 .5"></svg>')).toEqual({
+				width: 1.5,
+				height: 0.5,
+			})
+			expect(dims('<svg viewBox="0 0 1e2 2"></svg>')).toEqual({
+				width: 100,
+				height: 2,
+			})
+			expect(errorOf('<svg viewBox="0 0 0x10 24"></svg>')).toMatch(/viewBox/)
+			expect(errorOf('<svg viewBox="0 0 24px 24"></svg>')).toMatch(/viewBox/)
+			expect(errorOf('<svg viewBox="0 0 Infinity 24"></svg>')).toMatch(
+				/viewBox/,
+			)
+		})
+
 		it("rejects an invalid or non-positive viewBox", () => {
 			expect(errorOf('<svg viewBox="0 0 0 24"></svg>')).toMatch(/viewBox/)
 			expect(errorOf('<svg viewBox="0 0 -1 24"></svg>')).toMatch(/viewBox/)
@@ -87,6 +103,16 @@ describe("parseDimensions", () => {
 <!-- another -->
 <svg width="10" height="12"><path /></svg>`
 
+			expect(dims(source)).toEqual({ width: 10, height: 12 })
+		})
+
+		it("skips comments and processing instructions inside a doctype subset", () => {
+			const source = `<!DOCTYPE svg [
+	<!-- it's a > comment -->
+	<?pi a > b?>
+	<!ENTITY x ">">
+]>
+<svg width="10" height="12"/>`
 			expect(dims(source)).toEqual({ width: 10, height: 12 })
 		})
 
