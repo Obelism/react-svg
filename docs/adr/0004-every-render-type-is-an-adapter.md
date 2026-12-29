@@ -43,6 +43,11 @@ conventions, each correct only for its own `rootFolder`.
   `<Svg />` re-provides the resolved config on context
   ([ADR-0002](./0002-config-travels-by-context.md)), so every adapter reads the
   config one way on both paths and none of them needs it as a prop.
+- A `link` render with the `config` prop falls back to the inline adapter
+  whenever the surrounding provider would not define exactly that svg (missing,
+  another namespace, or resolving the key to another url). The link type needs
+  a definitions block to point at, and with no such definition the render would
+  stay empty.
 - An adapter has to drop the props it does not render. Every render type now
   receives `loading`, and `<svg>` has no such attribute, so inline and link
   discard it rather than let the pass-through bag carry it onto the element.

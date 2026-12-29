@@ -251,6 +251,8 @@ A single `Svg` can also render with no provider at all, by taking the `config` d
 <Svg svg="arrowBack" type="inline" config={svgConfig} />
 ```
 
+A `type="link"` (the default) needs a definitions block, which only a provider renders. With no provider — or one whose namespace differs or whose svg map lacks the key — `<Svg svg="arrowBack" config={svgConfig} />` renders itself inline instead of leaving an empty `<svg>`.
+
 **This is an escape hatch, not the normal path.** It exists for isolated usage, tests and stories. Under React server components the config is serialized into the payload *once per element that carries it*, so a whole page of them ships your entire svg map that many times over. The provider serializes it once. Reach for the prop when there is no provider to reach for, not to avoid adding one.
 
 Both ways keep the svg keys typed; `config` is inferred, so `svg="typoo"` is still a type error.

@@ -1,10 +1,14 @@
 "use client"
 
 import type React from "react"
-import { memo } from "react"
+import { memo, useContext } from "react"
 
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
-import { SvgConfigContext, useSvgConfig } from "../config/SvgConfigContext"
+import {
+	contextDefinesSvg,
+	SvgConfigContext,
+	useSvgConfig,
+} from "../config/SvgConfigContext"
 import type {
 	SvgConfig,
 	SvgMap,
@@ -79,6 +83,7 @@ const SvgComponent = memo(
 		config,
 		...rest
 	}: SvgComponentProps) => {
+		const contextConfig = useContext(SvgConfigContext)
 		const resolvedConfig = useSvgConfig(config)
 		const { svgMap, svgRenderers } = resolvedConfig
 		const key = String(svg)
@@ -97,8 +102,15 @@ const SvgComponent = memo(
 		// knows how a key becomes a url.
 		const url = resolveSvgUrl(resolvedConfig, key)
 
-		const Renderer =
-			BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
+		// Without a definition in the provider a link render would stay empty.
+		const linkWithoutDefinition =
+			type === "link" &&
+			!!config &&
+			!contextDefinesSvg(contextConfig, resolvedConfig, key)
+
+		const Renderer = linkWithoutDefinition
+			? InlineSvg
+			: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
 
 		if (!Renderer) {
 			if (process.env.NODE_ENV !== "production") {

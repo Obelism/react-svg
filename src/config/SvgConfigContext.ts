@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext } from "react"
-
+import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
 import type { SvgConfig } from "./types"
 
 export const SvgConfigContext = createContext<SvgConfig | null>(null)
@@ -25,3 +25,18 @@ export const useSvgConfig = (config?: SvgConfig): SvgConfig => {
 
 	return resolvedConfig
 }
+
+/**
+ * Whether the surrounding provider renders a definitions block entry for
+ * exactly this svg: same namespace, has the key, and resolves it to the same url.
+ */
+export const contextDefinesSvg = (
+	contextConfig: SvgConfig | null,
+	config: SvgConfig,
+	key: string,
+): boolean =>
+	contextConfig !== null &&
+	contextConfig.namespace === config.namespace &&
+	// biome-ignore lint/suspicious/noPrototypeBuiltins: the ES2018 target has no built-in own-property check
+	Object.prototype.hasOwnProperty.call(contextConfig.svgMap, key) &&
+	resolveSvgUrl(contextConfig, key) === resolveSvgUrl(config, key)
