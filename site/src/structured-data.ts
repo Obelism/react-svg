@@ -1,4 +1,3 @@
-// https://schema.org as JSON-LD
 import { DESCRIPTION, GITHUB, NAME, NPM, ORIGIN, PACKAGE } from "./site.ts"
 
 const organization = {

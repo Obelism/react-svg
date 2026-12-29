@@ -9,21 +9,17 @@ import { Mark } from "./mark.tsx"
 
 function Card({
 	name,
-	caption,
 	children,
 }: {
-	name: string
-	caption?: boolean
+	name: "summary" | "add" | "empty" | "ready"
 	children: ReactNode
 }): ReactNode {
 	return (
 		<>
 			<div className={`${styles.card} ${styles[name]}`}>{children}</div>
-			{caption && (
-				<code className={`${styles.caption} ${styles[`${name}Caption`]}`}>
-					{'<Svg svg="bag" />'}
-				</code>
-			)}
+			<code className={`${styles.caption} ${styles[`${name}Caption`]}`}>
+				{'<Svg svg="bag" />'}
+			</code>
 		</>
 	)
 }
@@ -44,34 +40,34 @@ export function Hero(): ReactNode {
 					<h1>SVG icons in React</h1>
 					<p className={styles.line}>Keep SVGs as files. Show them by name.</p>
 					<Actions />
-					<p className={styles.size}>4.9 kB gzipped. React 17 and up.</p>
+					<p className={styles.size}>Under 5 kB gzipped. React 17 and up.</p>
 				</div>
 			</div>
 			<div className={styles.visual}>
 				<div
 					className={styles.picture}
 					role="img"
-					aria-label="The file public/svgs/bag.svg, shown by name in a bag summary, a button, an empty state and an order status."
+					aria-label="The file public/svgs/bag.svg, shown by name in several places of a shop."
 				>
 					<Drawing />
 					<code className={styles.file}>public/svgs/bag.svg</code>
 					<div className={styles.stage}>
-						<Card name="summary" caption>
+						<Card name="summary">
 							<Svg svg="bag" />
 							<span className={styles.title}>Your bag</span>
 							<span className={styles.meta}>2 items</span>
 						</Card>
-						<Card name="add" caption>
-							<span className={styles.pretend}>
+						<Card name="add">
+							<span className={styles.mockButton}>
 								<Svg svg="bag" />
 								Add to bag
 							</span>
 						</Card>
-						<Card name="empty" caption>
+						<Card name="empty">
 							<Svg svg="bag" />
 							<span>Nothing in here yet</span>
 						</Card>
-						<Card name="ready" caption>
+						<Card name="ready">
 							<Svg svg="bag" />
 							<span className={styles.title}>Ready to collect</span>
 							<span className={styles.meta}>Order 1042</span>

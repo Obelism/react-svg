@@ -10,7 +10,7 @@ export function TypedNames(): ReactNode {
 				<div
 					className={styles.complete}
 					role="img"
-					aria-label="Autocomplete for the svg prop lists bag, boots, cap and tee."
+					aria-label={`Autocomplete for the svg prop lists ${Object.keys(svgMap).join(", ")}.`}
 				>
 					<code className={styles.input}>
 						{'<Svg svg="'}

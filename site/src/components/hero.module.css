@@ -37,7 +37,6 @@
 		background: var(--actions);
 	}
 
-	/* The mark sits flush, its words 60px in */
 	.home {
 		min-width: 2.75rem;
 		margin-right: 2rem;
@@ -101,12 +100,12 @@
 	background: var(--panel-ink);
 	color: #171614;
 	container-type: size;
-	forced-color-adjust: none;
 }
 
 .picture {
 	position: absolute;
 	inset: 0;
+	forced-color-adjust: none;
 }
 
 .grid {
@@ -192,7 +191,7 @@
 	display: none;
 }
 
-.pretend {
+.mockButton {
 	display: flex;
 	flex: 1;
 	align-items: center;
@@ -221,6 +220,7 @@
 	gap: 0.25rem;
 	min-height: 3rem;
 	padding: 0 0.5rem 0 1rem;
+	border: 1px solid transparent;
 	border-radius: 999px;
 	background: #fff;
 	color: #171614;
@@ -288,7 +288,7 @@
 		color: #7dbe7a;
 	}
 
-	.pretend {
+	.mockButton {
 		background: #f2f0ec;
 		color: #171614;
 	}
@@ -376,7 +376,7 @@
 		height: calc(88 * var(--u));
 	}
 
-	.pretend {
+	.mockButton {
 		height: calc(48 * var(--u));
 
 		svg {
