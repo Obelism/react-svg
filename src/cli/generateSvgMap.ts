@@ -1,16 +1,20 @@
 import { readdir, readFile, realpath, stat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 
+import { CliError } from "./cliError"
 import { parseDimensions } from "./parseDimensions"
 import { planDirectSvg } from "./planDirectSvg"
 import { renderSvgMapModule, type SvgMapEntry } from "./renderModule"
+import {
+	composeSprite,
+	resolveSets,
+	type SetRequest,
+	SPRITE_COMMENT,
+	SPRITE_SUFFIX,
+	type Sprite,
+} from "./spriteSets"
 
-export class CliError extends Error {
-	constructor(message: string) {
-		super(message)
-		this.name = "CliError"
-	}
-}
+export { CliError }
 
 export type SvgFile = {
 	/** Relative to the folder, forward slashes, with extension. */
@@ -18,6 +22,8 @@ export type SvgFile = {
 	key: string
 	source?: string
 	bytes?: Buffer
+	/** The real path, behind any symlinks. */
+	target?: string
 	error?: string
 }
 
@@ -36,6 +42,7 @@ export type Generation =
 			entries: SvgMapEntry[]
 			source: string
 			direct: DirectSummary
+			sprites?: Sprite[]
 	  }
 	| { ok: false; errors: string[] }
 
@@ -95,7 +102,8 @@ const readSvg = async (
 ): Promise<SvgFile> => {
 	try {
 		const bytes = await readFile(file)
-		return { path, key, bytes, source: bytes.toString("utf8") }
+		const target = await realpath(file)
+		return { path, key, bytes, target, source: bytes.toString("utf8") }
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code
 		return {
@@ -118,7 +126,16 @@ const decodeUtf8 = (bytes: Buffer): string | null => {
 	}
 }
 
-export const readSvgFiles = async (folder: string): Promise<SvgFile[]> => {
+/** A `*.sprite.svg` this command wrote; anyone else's is an svg like any other. */
+const isGeneratedSprite = async (file: string): Promise<boolean> => {
+	if (!file.endsWith(SPRITE_SUFFIX)) return false
+	const source = await readFile(file, "utf8").catch(() => "")
+	return source.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] === SPRITE_COMMENT
+}
+
+export const readSvgFolder = async (
+	folder: string,
+): Promise<{ files: SvgFile[]; sprites: string[] }> => {
 	const root = resolve(folder)
 
 	const info = await stat(root).catch(() => {
@@ -126,23 +143,32 @@ export const readSvgFiles = async (folder: string): Promise<SvgFile[]> => {
 	})
 	if (!info.isDirectory()) throw new CliError(`not a folder: ${folder}`)
 
-	const files = await findSvgFiles(root)
+	const nameOf = (file: string): string =>
+		relative(root, file).split(sep).join("/")
+	const found = await findSvgFiles(root)
+	const generated = await Promise.all(found.map(isGeneratedSprite))
+	const files = found.filter((_file, index) => !generated[index])
 	if (files.length === 0) throw new CliError(`no .svg files found in ${folder}`)
+	const sprites = found
+		.filter((_file, index) => generated[index])
+		.map(nameOf)
+		.sort()
 
-	return Promise.all(
+	const read = await Promise.all(
 		files.map(async (file): Promise<SvgFile> => {
-			const path = relative(root, file).split(sep).join("/")
+			const path = nameOf(file)
 			const key = path.slice(0, -".svg".length)
 			const problem = keyProblem(key)
 			if (problem) return { path, key, error: problem }
 			return readSvg(path, key, file)
 		}),
 	)
+	return { files: read, sprites }
 }
 
 export const generateSvgMap = (
 	files: SvgFile[],
-	options: { direct?: boolean } = {},
+	options: { direct?: boolean; sets?: readonly SetRequest[] } = {},
 ): Generation => {
 	const entries: SvgMapEntry[] = []
 	const errors: string[] = []
@@ -150,7 +176,20 @@ export const generateSvgMap = (
 	const declined: [path: string, reason: string][] = []
 	let referenced = 0
 
-	for (const { path, key, source, bytes, error } of files) {
+	const sets = resolveSets(
+		options.sets ?? [],
+		files.map(({ key }) => key),
+	)
+	const memberKeys = new Set([...sets.values()].flat())
+	const memberTargets = new Set<string>()
+	const sources = new Map<string, string | null>()
+	for (const { key, source, bytes, target } of files) {
+		if (!memberKeys.has(key)) continue
+		if (target !== undefined) memberTargets.add(target)
+		sources.set(key, bytes ? decodeUtf8(bytes) : (source ?? ""))
+	}
+
+	for (const { path, key, source, bytes, target, error } of files) {
 		if (error) {
 			errors.push(`${path}: ${error}`)
 			continue
@@ -161,7 +200,7 @@ export const generateSvgMap = (
 			continue
 		}
 
-		if (!options.direct) {
+		if (!options.direct || memberKeys.has(key)) {
 			entries.push([key, result.dimensions])
 			continue
 		}
@@ -178,6 +217,16 @@ export const generateSvgMap = (
 			continue
 		}
 
+		if (
+			plan.rewritten !== null &&
+			target !== undefined &&
+			memberTargets.has(target)
+		) {
+			declined.push([path, "shares its file with an svg in a set"])
+			entries.push([key, result.dimensions])
+			continue
+		}
+
 		referenced++
 		if (plan.rewritten !== null) rewrites.set(path, plan.rewritten)
 		entries.push([key, { ...result.dimensions, id: plan.id }])
@@ -185,10 +234,26 @@ export const generateSvgMap = (
 
 	if (errors.length > 0) return { ok: false, errors }
 
+	const sprites = [...sets].map(([name, keys]) =>
+		composeSprite(
+			name,
+			keys.map((key) => [key, sources.get(key) ?? null] as const),
+		),
+	)
+	const spriteOf = new Map<string, string>()
+	for (const { file, version, members } of sprites) {
+		for (const key of members) spriteOf.set(key, `${file}?v=${version}`)
+	}
+	const withSprites = entries.map(([key, entry]): SvgMapEntry => {
+		const sprite = spriteOf.get(key)
+		return [key, sprite === undefined ? entry : { ...entry, sprite }]
+	})
+
 	return {
 		ok: true,
-		entries,
-		source: renderSvgMapModule(entries),
+		entries: withSprites,
+		source: renderSvgMapModule(withSprites),
 		direct: { referenced, rewrites, declined },
+		...(options.sets?.length ? { sprites } : {}),
 	}
 }

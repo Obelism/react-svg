@@ -1,4 +1,4 @@
-import type { XmlElement } from "./readXml"
+import type { XmlDocument, XmlElement } from "./readXml"
 import { readXml } from "./readXml"
 
 const SVG_NS = "http://www.w3.org/2000/svg"
@@ -44,7 +44,8 @@ export type DirectPlan =
 	| { ok: true; id: string; rewritten: string | null }
 	| { ok: false; reason: string }
 
-const unsafeReason = (elements: XmlElement[]): string | null => {
+/** Why the elements can't be referenced directly, the root's id aside. */
+export const unsafeReason = (elements: XmlElement[]): string | null => {
 	for (const { name, attributes } of elements) {
 		const lower = localName(name).toLowerCase()
 
@@ -80,19 +81,28 @@ const pickId = (ids: Set<string>): string => {
 	}
 }
 
-/**
- * Whether an svg file can be referenced directly, and with which root id.
- * `rewritten` is the file with that id inserted, or null when it already has one.
- */
-export const planDirectSvg = (source: string): DirectPlan => {
+export const readDirectSvg = (
+	source: string,
+): { ok: true; document: XmlDocument } | { ok: false; reason: string } => {
 	const read = readXml(source)
-	if (!read.ok) return { ok: false, reason: read.reason }
-	const { root, elements } = read.document
+	if (!read.ok) return read
+	const { root } = read.document
 
 	if (root.name !== "svg") return { ok: false, reason: "has no <svg> root" }
 	if (root.attributes.xmlns !== SVG_NS) {
 		return { ok: false, reason: "has no xmlns" }
 	}
+	return read
+}
+
+/**
+ * Whether an svg file can be referenced directly, and with which root id.
+ * `rewritten` is the file with that id inserted, or null when it already has one.
+ */
+export const planDirectSvg = (source: string): DirectPlan => {
+	const read = readDirectSvg(source)
+	if (!read.ok) return { ok: false, reason: read.reason }
+	const { root, elements } = read.document
 
 	const ids = new Set<string>()
 	for (const { attributes } of elements) {
