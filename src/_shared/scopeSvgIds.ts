@@ -97,7 +97,6 @@ const hashUrl = (url: string): string => {
 
 const URL_REF = /url\(\s*(?:["']|&quot;|&apos;)?#([^"')&;\s]+)/g
 const SELECTOR = /#([A-Za-z_][\w-]*)(?=[^{};]*\{)/g
-const IDENT = /[A-Za-z_][\w-]*/g
 
 const idsIn = (source: string, pattern: RegExp): string[] => {
 	const ids: string[] = []
@@ -169,7 +168,7 @@ export const scopeSvgIds = (markup: string, url: string): string => {
 				name === "aria-controls" ||
 				name === "aria-owns"
 			) {
-				return value.replace(IDENT, (token) => renamed(token))
+				return value.replace(/\S+/g, (token) => renamed(token))
 			}
 			if (name === "begin" || name === "end") {
 				return value

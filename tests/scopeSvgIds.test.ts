@@ -108,6 +108,17 @@ describe("scopeSvgIds", () => {
 		)
 	})
 
+	it("matches aria tokens as whole ids", () => {
+		const p = prefixFor()
+		expect(
+			scoped(
+				'<g id="a"/><g id="a.b"/><use href="#a" aria-labelledby="a.b a"/>',
+			),
+		).toBe(
+			`<g id="${p}a"/><g id="a.b"/><use href="#${p}a" aria-labelledby="a.b ${p}a"/>`,
+		)
+	})
+
 	it("handles single-quoted aria attributes", () => {
 		const p = prefixFor()
 		expect(
