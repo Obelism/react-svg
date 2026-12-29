@@ -1,34 +1,9 @@
 # Changelog
 
-## Unreleased
+## 3.2.0
 
 ### Added
 
-- **`react-svg generate --set <name>=<key>[,<key>…]`** writes
-  `<folder>/<name>.sprite.svg` from those svgs and gives their entries a
-  versioned `sprite` url; `folder/*` takes a whole folder, and the flag can be
-  repeated. Members' svg files are never edited. A member that can't be
-  referenced directly safely is left out and listed with the reason, `--check`
-  fails on a missing or stale sprite, and a user's own `*.sprite.svg` is neither
-  skipped nor overwritten. See [Sprite sets](./README.md#sprite-sets).
-- **[Sprite sets](./README.md#sprite-sets).** An svg entry can name a `sprite`,
-  a file in `rootFolder` it shares with other svgs. A `type="link"` svg then
-  renders `<use href="/icons/nav.sprite.svg?v=1a2b3c#social/x">`, with the key
-  as fragment, so svgs that appear together cost one request. Opt-in: a sprite
-  loads all its svgs as soon as one renders. `sprite` wins over `id`; the other
-  render types and every fallback use the svg's own file. See
-  [ADR 0007](./docs/adr/0007-svgs-can-share-a-sprite-file.md).
-- **`react-svg generate --direct`** opts entries into [direct
-  references](./README.md#direct-references): it adds `id` to every entry whose
-  file is safe to reference straight away, and **edits your svg files** to insert
-  ` id="icon"` after `<svg` where the root has none (nothing else in the file
-  changes). Files that can't be referenced directly — `url(#…)`, `<style>`,
-  SMIL, `<script>`, `<foreignObject>`, `<image>`, external `href`, a doctype
-  subset, invalid UTF-8, or anything that isn't well-formed XML with a plain
-  `xmlns` on the root — are left untouched and get no `id`. It prints a
-  summary with the reason for each file left out, is idempotent, and with
-  `--check` fails when the map is stale or a file still needs its id. Without
-  the flag nothing changes.
 - **A `type="link"` svg can point straight at its file.** Give an svg entry an
   `id` — the id that is on its file's root `<svg>` — and the `<use>` is
   `<use href="/icons/arrow.svg#icon">` instead of a definition id in the
@@ -45,6 +20,31 @@
   referenced file is parsed as strict XML — a missing `xmlns` or a bare `&`
   makes it blank. See [Direct references](./README.md#direct-references) and
   [ADR 0006](./docs/adr/0006-link-can-reference-a-file-directly.md).
+- **`react-svg generate --direct`** opts entries into [direct
+  references](./README.md#direct-references): it adds `id` to every entry whose
+  file is safe to reference straight away, and **edits your svg files** to insert
+  ` id="icon"` after `<svg` where the root has none (nothing else in the file
+  changes). Files that can't be referenced directly — `url(#…)`, `<style>`,
+  SMIL, `<script>`, `<foreignObject>`, `<image>`, external `href`, a doctype
+  subset, invalid UTF-8, or anything that isn't well-formed XML with a plain
+  `xmlns` on the root — are left untouched and get no `id`. It prints a
+  summary with the reason for each file left out, is idempotent, and with
+  `--check` fails when the map is stale or a file still needs its id. Without
+  the flag nothing changes.
+- **[Sprite sets](./README.md#sprite-sets).** An svg entry can name a `sprite`,
+  a file in `rootFolder` it shares with other svgs. A `type="link"` svg then
+  renders `<use href="/icons/nav.sprite.svg?v=1a2b3c#social/x">`, with the key
+  as fragment, so svgs that appear together cost one request. Opt-in: a sprite
+  loads all its svgs as soon as one renders. `sprite` wins over `id`; the other
+  render types and every fallback use the svg's own file. See
+  [ADR 0007](./docs/adr/0007-svgs-can-share-a-sprite-file.md).
+- **`react-svg generate --set <name>=<key>[,<key>…]`** writes
+  `<folder>/<name>.sprite.svg` from those svgs and gives their entries a
+  versioned `sprite` url; `folder/*` takes a whole folder, and the flag can be
+  repeated. Members' svg files are never edited. A member that can't be
+  referenced directly safely is left out and listed with the reason, `--check`
+  fails on a missing or stale sprite, and a user's own `*.sprite.svg` is neither
+  skipped nor overwritten. See [Sprite sets](./README.md#sprite-sets).
 
 ## 3.1.0
 
