@@ -61,13 +61,15 @@ export function renderMarkdown(body: string, shiki: HighlighterCore): Rendered {
 			},
 			// Wide tables scroll on their own, by keyboard too
 			table(token: Tokens.Table): string {
-				const name = headings.at(-1)?.text.replaceAll('"', "&quot;")
+				const name = headings.at(-1)?.text
 				const label = name ? `Table: ${name}` : "Table"
 				return `<div class="table" role="region" aria-label="${label}" tabindex="0">${Renderer.prototype.table.call(this, token)}</div>\n`
 			},
 			heading({ tokens, depth }: Tokens.Heading): string {
 				const inner = this.parser.parseInline(tokens)
-				const text = inner.replace(/<[^>]+>/g, "")
+				const text = escapeHtml(
+					this.parser.parseInline(tokens, this.parser.textRenderer),
+				)
 				const id = unique(slugify(text))
 				if (depth < 4) {
 					headings.push({ id, text, depth })
