@@ -1,40 +1,5 @@
-import { createHighlighterCore } from "shiki/core"
-import { createJavaScriptRegexEngine } from "shiki/engine/javascript"
-import tsx from "shiki/langs/tsx.mjs"
 import type { Plugin } from "vite"
-
-const colored = (
-	foreground: string,
-	...scope: string[]
-): { scope: string[]; settings: { foreground: string } } => ({
-	scope,
-	settings: { foreground },
-})
-
-const THEME = {
-	name: "obelism",
-	type: "dark" as const,
-	colors: { "editor.background": "#1f1d1b", "editor.foreground": "#f2f0ec" },
-	tokenColors: [
-		colored("#8b857e", "comment", "punctuation.definition.comment"),
-		colored(
-			"#9cc3f5",
-			"string",
-			"string punctuation.definition",
-			"support.type.property-name",
-		),
-		colored(
-			"#f2a15b",
-			"keyword",
-			"storage",
-			"constant.numeric",
-			"constant.language",
-			"entity.name.command",
-		),
-		colored("#f2f0ec", "keyword.operator", "storage.type.function.arrow"),
-		colored("#f2a15b", "keyword.operator.new", "keyword.operator.expression"),
-	],
-}
+import { highlighter, THEME } from "./highlight.ts"
 
 const SAMPLES = {
 	config: `import setupReactSvg from '@obelism/react-svg'
@@ -65,14 +30,10 @@ export function codeSamples(): Plugin {
 			if (id !== `\0${ID}`) {
 				return
 			}
-			const shiki = await createHighlighterCore({
-				themes: [THEME],
-				langs: [tsx],
-				engine: createJavaScriptRegexEngine(),
-			})
+			const shiki = await highlighter()
 			const html = Object.entries(SAMPLES).map(([name, code]) => [
 				name,
-				shiki.codeToHtml(code, { lang: "tsx", theme: "obelism" }),
+				shiki.codeToHtml(code, { lang: "tsx", theme: THEME.name }),
 			])
 			return `export default ${JSON.stringify(Object.fromEntries(html))}`
 		},

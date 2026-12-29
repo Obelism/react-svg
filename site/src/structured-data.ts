@@ -37,3 +37,42 @@ export const homeData: object = {
 		},
 	],
 }
+
+export const docData = (doc: {
+	slug: string
+	title: string
+	description: string
+}): object => {
+	const url = `${ORIGIN}/docs/${doc.slug}`
+	return {
+		"@context": "https://schema.org",
+		"@graph": [
+			organization,
+			{
+				"@type": "TechArticle",
+				"@id": `${url}#article`,
+				headline: doc.title,
+				description: doc.description,
+				url,
+				inLanguage: "en",
+				image: `${ORIGIN}/og.png`,
+				about: { "@id": `${ORIGIN}/#software` },
+				author: publisher,
+				publisher,
+			},
+			{
+				"@type": "BreadcrumbList",
+				itemListElement: [
+					[NAME, `${ORIGIN}/`],
+					["Docs", `${ORIGIN}/docs/getting-started`],
+					[doc.title, url],
+				].map(([name, item], index) => ({
+					"@type": "ListItem",
+					position: index + 1,
+					name,
+					item,
+				})),
+			},
+		],
+	}
+}

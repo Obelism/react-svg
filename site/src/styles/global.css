@@ -50,6 +50,58 @@
 	line-gap-override: 0%;
 }
 
+@font-face {
+	font-family: "Geist Serif";
+	font-weight: 400;
+	src: url("/fonts/GeistSerif-core.woff2") format("woff2");
+	font-display: swap;
+	unicode-range:
+		U+0020-005D, U+005F-007E, U+00A0, U+2013-2014, U+2018-2019, U+201C-201D,
+		U+2026;
+}
+
+@font-face {
+	font-family: "Geist Serif";
+	font-weight: 400;
+	src: url("/fonts/GeistSerif-ext.woff2") format("woff2");
+	font-display: swap;
+	unicode-range:
+		U+00A1, U+00A5-00AB, U+00AE-00B0, U+00B4, U+00B6-00B8, U+00BA-00BB, U+00BF-0113, U+0116-012B,
+		U+012E-0137, U+0139-013E, U+0141-0148, U+014C-014D, U+0150-0165, U+0168-017E, U+0219, U+021B,
+		U+02D9-02DA, U+1E83, U+2020, U+2022, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+222B;
+}
+
+@font-face {
+	font-family: "Geist Serif Fallback Times";
+	src:
+		local("Times New Roman"), local("TimesNewRomanPSMT"),
+		local("Liberation Serif");
+	unicode-range:
+		U+0020-005D, U+005F-007E, U+00A0, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+00A1,
+		U+00A5-00AB, U+00AE-00B0, U+00B4, U+00B6-00B8, U+00BA-00BB, U+00BF-0113, U+0116-012B,
+		U+012E-0137, U+0139-013E, U+0141-0148, U+014C-014D, U+0150-0165, U+0168-017E, U+0219, U+021B,
+		U+02D9-02DA, U+1E83, U+2020, U+2022, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+222B;
+	size-adjust: 114.9538%;
+	ascent-override: 87.4264%;
+	descent-override: 25.6625%;
+	line-gap-override: 0%;
+}
+
+@font-face {
+	font-family: "Geist Serif Fallback Noto";
+	src:
+		local("Noto Serif"), local("Noto Serif Regular"), local("NotoSerif-Regular");
+	unicode-range:
+		U+0020-005D, U+005F-007E, U+00A0, U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+00A1,
+		U+00A5-00AB, U+00AE-00B0, U+00B4, U+00B6-00B8, U+00BA-00BB, U+00BF-0113, U+0116-012B,
+		U+012E-0137, U+0139-013E, U+0141-0148, U+014C-014D, U+0150-0165, U+0168-017E, U+0219, U+021B,
+		U+02D9-02DA, U+1E83, U+2020, U+2022, U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2212, U+222B;
+	size-adjust: 97.0894%;
+	ascent-override: 103.5128%;
+	descent-override: 30.3844%;
+	line-gap-override: 0%;
+}
+
 :root {
 	color-scheme: light dark;
 
@@ -72,6 +124,9 @@
 	--code: #1f1d1b;
 
 	--font-base: "Geist", "Geist Fallback", system-ui, sans-serif;
+	--font-display:
+		"Geist Serif", "Geist Serif Fallback Times", "Geist Serif Fallback Noto",
+		"Iowan Old Style", Georgia, serif;
 	--font-mono: "Geist Mono", ui-monospace, monospace;
 	--radius-tile: 14px;
 	--radius-card: 16px;
@@ -280,6 +335,93 @@ pre {
 	align-items: flex-start;
 	justify-content: center;
 	gap: 1.25rem;
+}
+
+.code {
+	min-width: 0;
+	margin: 0;
+	border: 1px solid var(--code);
+	border-radius: 16px;
+	background: var(--code);
+	color: #f2f0ec;
+	overflow: hidden;
+
+	/* Else nothing marks where it ends on a dark page */
+	@media (prefers-color-scheme: dark) {
+		border-color: var(--border-soft);
+	}
+
+	figcaption {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		padding: 0 0.25rem 0 1.25rem;
+		border-bottom: 1px solid rgb(242 240 236 / 12%);
+		font: 0.75rem var(--font-mono);
+		color: #a09a92;
+	}
+
+	/* Right to left puts the ellipsis at the start, `bdi` keeps the name in order */
+	figcaption span {
+		min-width: 0;
+		overflow: hidden;
+		direction: rtl;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	bdi {
+		direction: ltr;
+	}
+
+	button {
+		min-width: 4rem;
+		min-height: 2.75rem;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: #d6d2cc;
+		font: 500 0.75rem var(--font-base);
+		cursor: pointer;
+	}
+
+	button:hover {
+		color: #f2f0ec;
+	}
+
+	button:focus-visible {
+		outline-color: var(--accent);
+		outline-offset: -4px;
+	}
+
+	pre {
+		margin: 0;
+		padding: 0.875rem 1.25rem;
+		overflow-x: auto;
+		font: 0.8125rem / 1.7 var(--font-mono);
+		tab-size: 2;
+	}
+
+	pre:focus-visible {
+		outline-color: var(--accent);
+		outline-offset: -2px;
+	}
+
+	code {
+		font-size: inherit;
+	}
+
+	@media (max-width: 30rem) {
+		figcaption {
+			padding-left: 1rem;
+		}
+
+		pre {
+			padding-inline: 1rem;
+			font-size: 0.75rem;
+		}
+	}
 }
 
 @media (min-width: 48rem) {
