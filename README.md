@@ -323,7 +323,7 @@ The `link` and `inline` render types fetch the raw SVG file contents and insert 
 
 ### Preloading critical icons
 
-For the `link` and `inline` types, the SVG content is always fetched over the network before there's anything to paint — so an above-the-fold icon (a logo, a nav icon) can show up empty for a moment on a cold page load while that fetch resolves. Thanks to the SWR cache (`revalidateIfStale: false`), this only affects the *first* time a given icon is requested in a browser session — every later mount of that same icon resolves from cache instantly.
+For the `link` and `inline` types, the SVG content is always fetched over the network before there's anything to paint — so an above-the-fold icon (a logo, a nav icon) can show up empty for a moment on a cold page load while that fetch resolves. Thanks to the internal markup cache, this only affects the *first* time a given icon is requested in a browser session — every later mount of that same icon resolves from cache instantly.
 
 To avoid the empty first paint for a specific icon, warm the browser's HTTP cache before this library requests it, using a preload link tag. Use [`getSvgUrl`](#getsvgurl) to build the `href` so it always matches whatever this library actually fetches, instead of hand-writing (and potentially drifting from) the path yourself:
 
@@ -543,8 +543,10 @@ Everything else v2 exported is still exported. The internals v3 is built out of 
 
 ## Dependencies
 
-- [react](https://www.npmjs.com/package/react) - For the JSX runtime, useContext and useEffect
-- [swr](https://www.npmjs.com/package/swr) - Solution to fetch the SVG content and cache the response across components
+- [react](https://www.npmjs.com/package/react) - For the JSX runtime, hooks and context. Any version from 17 up
+- [use-sync-external-store](https://www.npmjs.com/package/use-sync-external-store) - The `useSyncExternalStore` shim, so the same code runs on React 17 as on 18 and 19. It is a dependency, not a peer: nothing to install or configure
+
+The svg markup cache and linked set are the library's own, held in a small internal store. Nothing else is required — an app's own `SWRConfig` fetcher no longer answers this library's reads.
 
 ## License
 

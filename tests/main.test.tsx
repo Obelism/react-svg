@@ -633,6 +633,35 @@ describe("onLoad", () => {
 		expect(onLoad).toHaveBeenCalledTimes(1)
 	})
 
+	it("keeps a linked svg's definition when an app-level SWR fetcher answers its cache key", async () => {
+		const swr = await import("swr")
+		const config = createSvgConfig({
+			svgMap: { icon: { width: 1, height: 1 } },
+			rootFolder: "/app-swr",
+		})
+		vi.stubGlobal("fetch", async () => ({
+			ok: true,
+			text: async () => "<path/>",
+		}))
+		const realFetch = globalThis.fetch
+		const fetcher = vi.fn(async (key: string) => {
+			const res = await realFetch(key)
+			return res.json()
+		})
+
+		const { container } = render(
+			<swr.SWRConfig value={{ fetcher }}>
+				<SvgProvider config={config}>
+					<Svg type="link" svg="icon" />
+				</SvgProvider>
+			</swr.SWRConfig>,
+		)
+
+		await waitFor(() => {
+			expect(container.querySelector("defs > g path")).not.toBeNull()
+		})
+	})
+
 	it("fires again when an inline render switches to another svg", async () => {
 		const { Svg, SvgProvider, config } = setupReactSvg({
 			namespace: "ns-inline-switch",

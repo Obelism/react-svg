@@ -11,7 +11,7 @@ const linkedLibrary = {
 	noExternal: ["@obelism/react-svg"],
 	// The repo root has its own react (a dev dependency), and resolving through
 	// the symlink finds that copy instead of this app's.
-	dedupe: ["react", "react-dom", "swr"],
+	dedupe: ["react", "react-dom"],
 }
 
 export default defineConfig({

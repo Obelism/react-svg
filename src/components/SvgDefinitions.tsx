@@ -3,11 +3,7 @@
 import type React from "react"
 import { memo } from "react"
 
-import {
-	type LinkedSvgEntry,
-	useLinkedSvgs,
-	useMarkLinkedSvgLoaded,
-} from "../functions/useLinkedSet"
+import { type LinkedSvgEntry, useLinkedSvgs } from "../functions/svgStore"
 import { SvgGroup } from "./SvgGroup"
 
 const HIDDEN_STYLE = Object.freeze({
@@ -17,17 +13,6 @@ const HIDDEN_STYLE = Object.freeze({
 	overflow: "hidden",
 	pointerEvents: "none",
 }) satisfies React.CSSProperties
-
-/**
- * One definition: fetches a linked svg's markup and records its arrival with the
- * linked set. A component per member, so the hooks stay one per component
- * rather than being called in a loop.
- */
-const SvgDefinition = ({ entry }: { entry: LinkedSvgEntry }) => {
-	const markLoaded = useMarkLinkedSvgLoaded(entry.key)
-
-	return <SvgGroup id={entry.id} url={entry.url} onLoaded={markLoaded} />
-}
 
 /**
  * The definitions block: the hidden svg element holding one definition per
@@ -52,8 +37,8 @@ export const SvgDefinitions = memo(() => {
 			aria-hidden="true"
 		>
 			<defs>
-				{linkedSvgs.map((entry) => (
-					<SvgDefinition key={entry.key} entry={entry} />
+				{linkedSvgs.map((entry: LinkedSvgEntry) => (
+					<SvgGroup key={entry.key} id={entry.id} url={entry.url} />
 				))}
 			</defs>
 		</svg>
