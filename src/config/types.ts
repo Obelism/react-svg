@@ -47,8 +47,7 @@ export type SvgRenderer<SvgMapT extends SvgMap> = (
 ) => React.ReactNode
 
 export type SvgRenderMap<SvgMapT extends SvgMap> =
-	| undefined
-	| Record<string, SvgRenderer<SvgMapT>>
+	undefined | Record<string, SvgRenderer<SvgMapT>>
 
 /**
  * The options accepted by `setupReactSvg()`, and by `<SvgProvider />` when it is
