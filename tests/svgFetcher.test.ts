@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+	SvgContentError,
 	SvgFetchError,
 	shouldRetrySvgFetch,
 	svgFetcher,
@@ -40,9 +41,9 @@ describe("svgFetcher", () => {
 	])("refuses an html document: %j", async (body) => {
 		vi.stubGlobal("fetch", async () => new Response(body))
 
-		await expect(svgFetcher("/icon.svg")).rejects.toMatchObject({
-			name: "SvgFetchError",
-		})
+		await expect(svgFetcher("/icon.svg")).rejects.toBeInstanceOf(
+			SvgContentError,
+		)
 	})
 
 	it("does not retry a 200 that turned out to be an html document", async () => {
@@ -50,6 +51,7 @@ describe("svgFetcher", () => {
 
 		const error = await svgFetcher("/icon.svg").catch((e: Error) => e)
 
+		expect(error).toBeInstanceOf(SvgContentError)
 		expect(shouldRetrySvgFetch(error as Error)).toBe(false)
 	})
 

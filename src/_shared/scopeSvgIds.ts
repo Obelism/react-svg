@@ -1,4 +1,91 @@
-/** A short, stable base36 hash of a url, used to scope that file's ids. */
+type OnAttribute = (name: string, value: string) => string
+type OnStyle = (css: string) => string
+
+const ATTRIBUTE = /(\s+)([^\s=/>]+)(\s*=\s*)(?:(")([^"]*)(")|(')([^']*)('))/g
+
+/** Groups in ATTRIBUTE: 1 space, 2 name, 3 `=`, 4-6 double-quoted, 7-9 single-quoted. */
+const attributeOf = (match: RegExpExecArray) => {
+	const quoted = match[4] !== undefined
+	return {
+		quote: (quoted ? match[4] : match[7]) as string,
+		value: (quoted ? match[5] : match[8]) as string,
+	}
+}
+
+const TOKEN = new RegExp(
+	[
+		"<!--[\\s\\S]*?-->",
+		"<!\\[CDATA\\[[\\s\\S]*?\\]\\]>",
+		"<style(?=[\\s>/])(?:\"[^\"]*\"|'[^']*'|[^'\">])*>[\\s\\S]*?<\\/style\\s*>",
+		"<[A-Za-z](?:\"[^\"]*\"|'[^']*'|[^'\">])*>",
+		"<[^>]*>",
+	].join("|"),
+	"gi",
+)
+
+const rewriteAttributes = (tag: string, onAttribute: OnAttribute): string => {
+	ATTRIBUTE.lastIndex = 0
+	let out = ""
+	let last = 0
+	let match = ATTRIBUTE.exec(tag)
+	while (match !== null) {
+		const name = match[2] as string
+		const { quote, value } = attributeOf(match)
+		const next = onAttribute(name, value)
+		out +=
+			tag.slice(last, (match.index as number) + (match[1] as string).length) +
+			name +
+			match[3] +
+			quote +
+			next +
+			quote
+		last = match.index + match[0].length
+		match = ATTRIBUTE.exec(tag)
+	}
+	return out + tag.slice(last)
+}
+
+const rewriteStyleTag = (
+	tag: string,
+	onAttribute: OnAttribute,
+	onStyle: OnStyle,
+): string => {
+	const open = tag.indexOf(">")
+	const openTag = tag.slice(0, open + 1)
+	const body = tag.slice(open + 1, tag.lastIndexOf("</"))
+	const cdata = /^(\s*<!\[CDATA\[)([\s\S]*?)(\]\]>\s*)$/.exec(body)
+	const css = cdata
+		? (cdata[1] as string) + onStyle(cdata[2] as string) + cdata[3]
+		: onStyle(body)
+	return `${rewriteAttributes(openTag, onAttribute)}${css}</style>`
+}
+
+/** One pass over the markup, leaving everything it does not touch byte for byte. */
+const walk = (
+	markup: string,
+	onAttribute: OnAttribute,
+	onStyle: OnStyle,
+): string => {
+	TOKEN.lastIndex = 0
+	let out = ""
+	let last = 0
+	let match = TOKEN.exec(markup)
+	while (match !== null) {
+		const token = match[0]
+		out += markup.slice(last, match.index)
+		if (/^<style[\s>/]/i.test(token)) {
+			out += rewriteStyleTag(token, onAttribute, onStyle)
+		} else if (/^<[A-Za-z]/.test(token)) {
+			out += rewriteAttributes(token, onAttribute)
+		} else {
+			out += token
+		}
+		last = match.index + token.length
+		match = TOKEN.exec(markup)
+	}
+	return out + markup.slice(last)
+}
+
 const hashUrl = (url: string): string => {
 	let hash = 2166136261
 	for (let i = 0; i < url.length; i++) {
@@ -8,95 +95,104 @@ const hashUrl = (url: string): string => {
 	return (hash >>> 0).toString(36)
 }
 
-const ID_ATTR = /(?<![\w-])id\s*=\s*["']([^"']+)["']/g
-const URL_REF = /url\(\s*(?:["']|&quot;)?#([^"')&;\s]+)/g
-const HREF_REF = /(?:href|xlink:href)\s*=\s*["']#([^"']+)["']/g
-const ARIA_REF = /\b(?:aria-labelledby|aria-describedby)\s*=\s*"([^"]*)"/g
-const SMIL_REF =
-	/\b(?:begin|end)\s*=\s*["'][^"']*?([^\s"';]+)\.(?:click|begin|end|repeat)/g
+const URL_REF = /url\(\s*(?:["']|&quot;|&apos;)?#([^"')&;\s]+)/g
+const SELECTOR = /#([A-Za-z_][\w-]*)(?=[^{};]*\{)/g
+const IDENT = /[A-Za-z_][\w-]*/g
 
-const declaredIds = (markup: string) => {
-	const ids = new Set<string>()
-	for (const match of markup.matchAll(ID_ATTR)) ids.add(match[1] as string)
+const idsIn = (source: string, pattern: RegExp): string[] => {
+	const ids: string[] = []
+	pattern.lastIndex = 0
+	let match = pattern.exec(source)
+	while (match !== null) {
+		ids.push(match[1] as string)
+		match = pattern.exec(source)
+	}
 	return ids
 }
 
 /**
- * Renames only those ids a file declares *and* references, to
- * `_<hash(url)>-<id>`. Unreferenced ids are left as they are: consumers target
- * them from CSS or JS when the svg is inlined. Class names are not scoped.
+ * Renames the ids a file both declares and references to `_<hash(url)>-<id>`,
+ * so two files that call a gradient `a` no longer collide on the page.
+ * Unreferenced ids are left alone: they are targeted from outside the file.
  */
 export const scopeSvgIds = (markup: string, url: string): string => {
-	const declared = declaredIds(markup)
-	if (declared.size === 0) return markup
-
+	const declared = new Set<string>()
 	const referenced = new Set<string>()
-	for (const match of markup.matchAll(URL_REF))
-		referenced.add(match[1] as string)
-	for (const match of markup.matchAll(HREF_REF))
-		referenced.add(match[1] as string)
-	for (const match of markup.matchAll(ARIA_REF)) {
-		for (const token of (match[1] as string).split(/\s+/))
-			if (token) referenced.add(token)
-	}
-	for (const match of markup.matchAll(SMIL_REF))
-		referenced.add(match[1] as string)
-	for (const match of markup.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/gi)) {
-		for (const id of (match[1] as string).matchAll(/#([A-Za-z_][\w-]*)/g))
-			referenced.add(id[1] as string)
-	}
 
-	const toScope = [...declared].filter((id) => referenced.has(id))
-	if (toScope.length === 0) return markup
+	walk(
+		markup,
+		(name, value) => {
+			if (name === "id") declared.add(value)
+			for (const id of idsIn(value, URL_REF)) referenced.add(id)
+			if ((name === "href" || name === "xlink:href") && value.startsWith("#"))
+				referenced.add(value.slice(1))
+			return value
+		},
+		(css) => {
+			for (const id of idsIn(css, URL_REF)) referenced.add(id)
+			return css
+		},
+	)
+
+	const renamedIds = new Set<string>()
+	for (const id of declared) if (referenced.has(id)) renamedIds.add(id)
+	if (renamedIds.size === 0) return markup
 
 	const prefix = `_${hashUrl(url)}-`
-	const rename = new Map(
-		toScope
-			.filter((id) => !id.startsWith(prefix))
-			.map((id) => [id, `${prefix}${id}`]),
-	)
-	const renamed = (id: string) => rename.get(id) ?? id
+	const renamed = (id: string): string =>
+		renamedIds.has(id) ? `${prefix}${id}` : id
 
-	const scopeAttrs = (source: string) =>
-		source
-			.replace(ID_ATTR, (whole, id: string) =>
-				renamed(id) === id
-					? whole
-					: whole.replace(`"${id}"`, `"${renamed(id)}"`),
-			)
-			.replace(/\bid\s*=\s*'([^']+)'/g, (whole, id: string) =>
-				renamed(id) === id
-					? whole
-					: whole.replace(`'${id}'`, `'${renamed(id)}'`),
-			)
-			.replace(URL_REF, (whole, id: string) =>
-				renamed(id) === id ? whole : whole.replace(`#${id}`, `#${renamed(id)}`),
-			)
-			.replace(HREF_REF, (whole, id: string) =>
-				renamed(id) === id ? whole : whole.replace(`#${id}`, `#${renamed(id)}`),
-			)
-			.replace(ARIA_REF, (whole, value: string) => {
-				const tokens = value
-					.split(/(\s+)/)
-					.map((token) => renamed(token))
-					.join("")
-				return tokens === value
-					? whole
-					: whole.replace(`"${value}"`, `"${tokens}"`)
-			})
-			.replace(SMIL_REF, (whole, id: string) =>
-				renamed(id) === id ? whole : whole.replace(`${id}.`, `${renamed(id)}.`),
-			)
+	const rewriteRefs = (text: string): string => {
+		URL_REF.lastIndex = 0
+		return text.replace(URL_REF, (whole, id: string) => {
+			const next = renamed(id)
+			return next === id ? whole : whole.replace(`#${id}`, () => `#${next}`)
+		})
+	}
 
-	const scopeStyle = (style: string) =>
-		style.replace(/#([A-Za-z_][\w-]*)/g, (whole, id: string) =>
-			renamed(id) === id ? whole : `#${renamed(id)}`,
-		)
-
-	const out = scopeAttrs(markup)
-	return out.replace(
-		/<style([^>]*)>([\s\S]*?)<\/style>/gi,
-		(_, attrs: string, style: string) =>
-			`<style${attrs}>${scopeStyle(style)}</style>`,
+	return walk(
+		markup,
+		(name, value) => {
+			if (name === "id") {
+				const next = renamed(value)
+				return next === value ? value : next
+			}
+			if (name === "href" || name === "xlink:href") {
+				if (!value.startsWith("#")) return value
+				const id = value.slice(1)
+				const next = renamed(id)
+				return next === id ? value : `#${next}`
+			}
+			if (
+				name === "aria-labelledby" ||
+				name === "aria-describedby" ||
+				name === "aria-controls" ||
+				name === "aria-owns"
+			) {
+				return value.replace(IDENT, (token) => renamed(token))
+			}
+			if (name === "begin" || name === "end") {
+				return value
+					.split(";")
+					.map((item) => {
+						const start = item.search(/\S/)
+						if (start < 0) return item
+						const rest = item.slice(start)
+						const dot = rest.indexOf(".")
+						if (dot < 0) return item
+						const next = renamed(rest.slice(0, dot))
+						return next === rest.slice(0, dot)
+							? item
+							: `${item.slice(0, start)}${next}${rest.slice(dot)}`
+					})
+					.join(";")
+			}
+			return rewriteRefs(value)
+		},
+		(css) =>
+			rewriteRefs(css).replace(SELECTOR, (whole, id: string) => {
+				const next = renamed(id)
+				return next === id ? whole : `#${next}`
+			}),
 	)
 }
