@@ -5,7 +5,7 @@ export const GENERATED_HEADER =
 
 export type SvgMapEntry = readonly [
 	key: string,
-	dimensions: Dimensions & { id?: string },
+	dimensions: Dimensions & { id?: string; sprite?: string },
 ]
 
 export const FORMAT_DIRECTIVES: readonly string[] = [
@@ -22,9 +22,11 @@ const keySource = (key: string): string =>
 export const renderSvgMapModule = (entries: readonly SvgMapEntry[]): string => {
 	const body = [...entries]
 		.sort(([a], [b]) => byCodeUnit(a, b))
-		.map(([key, { width, height, id }]) => {
+		.map(([key, { width, height, id, sprite }]) => {
 			const idPart = id === undefined ? "" : `, id: ${JSON.stringify(id)}`
-			return `\t${keySource(key)}: { width: ${width}, height: ${height}${idPart} },\n`
+			const spritePart =
+				sprite === undefined ? "" : `, sprite: ${JSON.stringify(sprite)}`
+			return `\t${keySource(key)}: { width: ${width}, height: ${height}${idPart}${spritePart} },\n`
 		})
 		.join("")
 

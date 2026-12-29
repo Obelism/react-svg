@@ -4,6 +4,13 @@
 
 ### Added
 
+- **`react-svg generate --set <name>=<key>[,<key>…]`** writes
+  `<folder>/<name>.sprite.svg` from those svgs and gives their entries a
+  versioned `sprite` url; `folder/*` takes a whole folder, and the flag can be
+  repeated. Members' svg files are never edited. A member that can't be
+  referenced directly safely is left out and listed with the reason, `--check`
+  fails on a missing or stale sprite, and a user's own `*.sprite.svg` is neither
+  skipped nor overwritten. See [Sprite sets](./README.md#sprite-sets).
 - **[Sprite sets](./README.md#sprite-sets).** An svg entry can name a `sprite`,
   a file in `rootFolder` it shares with other svgs. A `type="link"` svg then
   renders `<use href="/icons/nav.sprite.svg?v=1a2b3c#social/x">`, with the key

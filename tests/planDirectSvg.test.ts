@@ -256,4 +256,23 @@ describe("declined equals what the XML parser rejects", () => {
 		expect(parses(source)).toBe(false)
 		expect(planDirectSvg(source).ok).toBe(false)
 	})
+
+	it("accepts characters outside the basic plane", () => {
+		const source = svg(
+			'<title>😀</title><path data-a="🎉" />',
+			'id="arrow" viewBox="0 0 24 24"',
+		)
+
+		expect(planDirectSvg(source)).toMatchObject({ ok: true, id: "arrow" })
+	})
+
+	it.each([
+		["a lone high surrogate", "\uD800"],
+		["a lone low surrogate", "\uDC00"],
+		["a reversed pair", "\uDC00\uD800"],
+	])("declines %s in text and attribute values", (_label, chars) => {
+		for (const body of [`<title>${chars}</title>`, `<g data-a="${chars}" />`]) {
+			expect(planDirectSvg(svg(body, 'id="arrow"')).ok).toBe(false)
+		}
+	})
 })

@@ -5,11 +5,16 @@ export type XmlElement = {
 	nameEnd: number
 	/** Index just past the open tag's closing `>`. */
 	tagEnd: number
+	/** Attribute name → start and end of its value as written, inside the quotes. */
+	valueSpans: Record<string, [number, number]>
+	depth: number
 }
 
 export type XmlDocument = {
 	root: XmlElement
 	elements: XmlElement[]
+	/** Index just past the root's end tag. */
+	rootEnd: number
 }
 
 export type XmlResult =
@@ -100,9 +105,11 @@ const readAttributeValue = (source: string, at: number): Reference | null => {
 			scan = reference.end
 			continue
 		}
-		if (!isXmlChar(char.charCodeAt(0))) return null
-		value += char === "\r" || char === "\n" || char === "\t" ? " " : char
-		scan++
+		const code = source.codePointAt(scan) as number
+		if (!isXmlChar(code)) return null
+		const whole = String.fromCodePoint(code)
+		value += char === "\r" || char === "\n" || char === "\t" ? " " : whole
+		scan += whole.length
 	}
 
 	return null
@@ -114,6 +121,7 @@ type ParsedTag = {
 	nameEnd: number
 	end: number
 	selfClosing: boolean
+	valueSpans: Record<string, [number, number]>
 }
 
 const validQualifiedName = (name: string): boolean => {
@@ -139,15 +147,30 @@ const readTag = (
 	if (!validQualifiedName(name)) return "fail"
 	const nameEnd = scan
 	const attributes: Record<string, string> = {}
+	const valueSpans: Record<string, [number, number]> = {}
 
 	for (;;) {
 		const before = scan
 		scan = skipSpaceAt(source, scan)
 		if (source[scan] === ">") {
-			return { name, attributes, nameEnd, end: scan + 1, selfClosing: false }
+			return {
+				name,
+				attributes,
+				valueSpans,
+				nameEnd,
+				end: scan + 1,
+				selfClosing: false,
+			}
 		}
 		if (source.slice(scan, scan + 2) === "/>") {
-			return { name, attributes, nameEnd, end: scan + 2, selfClosing: true }
+			return {
+				name,
+				attributes,
+				valueSpans,
+				nameEnd,
+				end: scan + 2,
+				selfClosing: true,
+			}
 		}
 		if (scan === before) return "fail"
 
@@ -165,6 +188,7 @@ const readTag = (
 		if (!read) return "fail"
 		if (attribute in attributes) return { duplicate: attribute }
 		attributes[attribute] = read.value
+		valueSpans[attribute] = [scan + 1, read.end - 1]
 		scan = read.end
 	}
 }
@@ -245,8 +269,9 @@ const readText = (source: string, start: number): number => {
 			continue
 		}
 		if (char === "]" && source.slice(scan, scan + 3) === "]]>") return -1
-		if (!isXmlChar(char.charCodeAt(0))) return -1
-		scan++
+		const code = source.codePointAt(scan) as number
+		if (!isXmlChar(code)) return -1
+		scan += code > 0xffff ? 2 : 1
 	}
 	return scan
 }
@@ -371,11 +396,12 @@ export const readXml = (source: string): XmlResult => {
 	const elements: XmlElement[] = []
 	const stack: Frame[] = []
 	let root: XmlElement | null = null
+	let rootEnd = 0
 
 	for (;;) {
 		if (at >= source.length) {
 			if (stack.length > 0 || !root) return bad()
-			return { ok: true, document: { root, elements } }
+			return { ok: true, document: { root, elements, rootEnd } }
 		}
 
 		if (source[at] !== "<") {
@@ -393,6 +419,7 @@ export const readXml = (source: string): XmlResult => {
 			const top = stack.pop()
 			if (!closing || !top || top.name !== closing.name) return bad()
 			at = closing.end
+			if (stack.length === 0) rootEnd = at
 			continue
 		}
 		if (source.startsWith("<!--", at)) {
@@ -459,8 +486,13 @@ export const readXml = (source: string): XmlResult => {
 			attributes: parsed.attributes,
 			nameEnd: parsed.nameEnd,
 			tagEnd: parsed.end,
+			valueSpans: parsed.valueSpans,
+			depth: stack.length,
 		}
-		if (!root) root = element
+		if (!root) {
+			root = element
+			if (parsed.selfClosing) rootEnd = parsed.end
+		}
 		elements.push(element)
 		at = parsed.end
 		if (!parsed.selfClosing) stack.push({ name: parsed.name, namespaces })

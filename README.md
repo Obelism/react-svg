@@ -345,6 +345,10 @@ react-svg: logo.svg: uses url(#…), which Safari doesn't resolve; stays on the 
 
 A second run changes nothing: the ids inserted on the first run are already there.
 
+### `--set`
+
+`--set <name>=<key>[,<key>…]` puts svgs that appear together in one file; see [Sprite sets](#sprite-sets).
+
 ## Why?
 
 ✨ SVGs are awesome ✨. However using them in React can be a crappy experience without the right tools. Changing every `fill-rule` to `fillRule` is not that fun. And at the same time this adds bundle size and increases the initial document when using SSG or SSG. But sometimes you do need that flexibility for animations. The goal with this library is to load SVGs in the most performant way and giving the flexibility to switch without having to refactor a lot. To keep the API minimal the functionality is also limited, for full control options like [react-svg](https://www.npmjs.com/package/react-svg) might be a better fit.
@@ -462,6 +466,20 @@ svgMap: {
 ```
 
 The whole file loads with the first svg that renders, so one file per svg stays the default. Change the query whenever the content changes, so a cached sprite is not used for svgs it does not hold yet.
+
+Use a set for svgs that are nearly always on screen together, such as a header or a navigation. Leave out svgs in overlays or on specific routes, and large ones: the whole file loads with the first svg.
+
+The CLI writes the sprites and the map for you:
+
+```sh
+npx @obelism/react-svg generate public/svgs --out src/svg-map.ts --set nav=arrow,menu,social/*
+```
+
+`--set <name>=<key>[,<key>…]` can be repeated. A key is an svg's path without `.svg`; `folder/*` takes every svg under that folder, recursively. A name holds letters, digits, `_` and `-`, names can't differ only in case, and an svg can be in one set only. In a shell where `*` is special, quote the flag. A key containing a comma can only be reached through `folder/*`.
+
+Each set is written to `public/svgs/<name>.sprite.svg`, and its members' entries get a versioned url, `sprite: "<name>.sprite.svg?v=1a2b3c4d"`, which changes whenever the content does. Commit the sprites along with the map, and pass the same `--set` flags with `--check`, which fails when a sprite is missing or out of date.
+
+The svg files of the members are never edited, also not with `--direct`, and their entries get no `id`. Only the ids inside the sprite are changed: the root's becomes the key, and the others are prefixed with it. A member has to meet the same conditions as `--direct`, except for the id on its root, and every `#…` link and aria id attribute in it has to name an id in the same file, or it could bind to another member; one that doesn't is left out of the sprite, keeps loading by itself, and is listed with the reason. A generated sprite that no set produces any more is named, not deleted. A `*.sprite.svg` file of your own is an svg like any other, and is never overwritten.
 
 It is a [direct reference](#direct-references), with the same limits. Each svg still needs its own file: it is used by `inline`, `external`, custom renderers and `getSvgUrl`, and by a `link` render with `onLoad` or with an absolute or protocol-relative `rootFolder`. `sprite` wins over `id`, and is ignored without a `rootFolder` or when the sprite's url or the key contains a `#`.
 

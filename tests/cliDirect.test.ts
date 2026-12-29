@@ -491,4 +491,20 @@ export const svgMap = {
 			readdirSync(join(root, "icons")).filter((name) => name.endsWith(".tmp")),
 		).toEqual([])
 	})
+
+	it("gives an svg with emoji an id", () => {
+		write(
+			"icons/arrow.svg",
+			`<svg ${NS} viewBox="0 0 24 24"><title>😀</title></svg>`,
+		)
+
+		const result = run(
+			["generate", "icons", "--out", "svgMap.ts", "--direct"],
+			root,
+		)
+
+		expect(result.status).toBe(0)
+		expect(read("icons/arrow.svg")).toContain('<svg id="icon" ')
+		expect(read("icons/arrow.svg")).toContain("<title>😀</title>")
+	})
 })
