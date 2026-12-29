@@ -21,15 +21,13 @@ export const renderSvgMapModule = (entries: readonly SvgMapEntry[]): string => {
 		.sort(([a], [b]) => byCodeUnit(a, b))
 		.map(
 			([key, { width, height }]) =>
-				`${keySource(key)}: { "width": ${width}, "height": ${height} }`,
+				`\t${keySource(key)}: { width: ${width}, height: ${height} },\n`,
 		)
-		.join(", ")
+		.join("")
 
-	return [
-		GENERATED_HEADER,
-		"",
-		...FORMAT_DIRECTIVES,
-		`export const svgMap = {${body ? ` ${body} ` : ""}};`,
-		"",
-	].join("\n")
+	const map = body
+		? `export const svgMap = {\n${body}};`
+		: "export const svgMap = {};"
+
+	return [GENERATED_HEADER, "", ...FORMAT_DIRECTIVES, map, ""].join("\n")
 }

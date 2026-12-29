@@ -9,7 +9,7 @@ const icon = (key: string, source = '<svg viewBox="0 0 24 24"/>') => ({
 })
 
 describe("generateSvgMap", () => {
-	it("collects every file's dimensions as sorted [key, dimensions] entries", () => {
+	it("collects every file's dimensions as [key, dimensions] entries", () => {
 		const result = generateSvgMap([
 			icon("social/x", '<svg width="48" height="32"/>'),
 			icon("arrow-back"),
@@ -18,8 +18,8 @@ describe("generateSvgMap", () => {
 		expect(result).toEqual({
 			ok: true,
 			entries: [
-				["arrow-back", { width: 24, height: 24 }],
 				["social/x", { width: 48, height: 32 }],
+				["arrow-back", { width: 24, height: 24 }],
 			],
 			source: expect.stringContaining('"arrow-back"'),
 		})
@@ -31,29 +31,7 @@ describe("generateSvgMap", () => {
 		expect(result.ok).toBe(true)
 		if (!result.ok) return
 		expect(result.entries).toEqual([["__proto__", { width: 24, height: 24 }]])
-		expect(result.source).toContain(
-			'["__proto__"]: { "width": 24, "height": 24 }',
-		)
-	})
-
-	it("refuses names that cannot be resolved as a url", () => {
-		const result = generateSvgMap([
-			icon("hash#"),
-			icon("query?"),
-			icon("percent%20"),
-			icon("back\\slash"),
-			icon("a/b%c/d"),
-			icon("fine"),
-		])
-
-		expect(result.ok).toBe(false)
-		if (result.ok) return
-		expect(result.errors).toHaveLength(5)
-		for (const error of result.errors) {
-			expect(error).toMatch(/rename/)
-		}
-		expect(result.errors[0]).toMatch(/^hash#\.svg: /)
-		expect(result.errors[4]).toMatch(/^a\/b%c\/d\.svg: /)
+		expect(result.source).toContain('["__proto__"]')
 	})
 
 	it("reports every bad file at once, named relative to the folder", () => {

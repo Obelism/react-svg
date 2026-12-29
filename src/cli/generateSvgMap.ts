@@ -2,11 +2,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 
 import { parseDimensions } from "./parseDimensions"
-import {
-	byCodeUnit,
-	renderSvgMapModule,
-	type SvgMapEntry,
-} from "./renderModule"
+import { renderSvgMapModule, type SvgMapEntry } from "./renderModule"
 
 export class CliError extends Error {
 	constructor(message: string) {
@@ -25,7 +21,7 @@ export type SvgFile = {
 
 const URL_BREAKING = /[#?%\\]/
 
-export const keyProblem = (key: string): string | undefined => {
+const keyProblem = (key: string): string | undefined => {
 	const bad = URL_BREAKING.exec(key)
 	return bad
 		? `the name contains "${bad[0]}", which a url cannot resolve; rename the file`
@@ -104,7 +100,7 @@ export const readSvgFiles = async (folder: string): Promise<SvgFile[]> => {
 		}),
 	)
 
-	return svgFiles.sort((a, b) => byCodeUnit(a.key, b.key))
+	return svgFiles
 }
 
 export type Generation =
@@ -116,9 +112,8 @@ export const generateSvgMap = (files: SvgFile[]): Generation => {
 	const errors: string[] = []
 
 	for (const { path, key, source, error } of files) {
-		const problem = error ?? keyProblem(key)
-		if (problem) {
-			errors.push(`${path}: ${problem}`)
+		if (error) {
+			errors.push(`${path}: ${error}`)
 			continue
 		}
 		const result = parseDimensions(source ?? "")
@@ -131,6 +126,5 @@ export const generateSvgMap = (files: SvgFile[]): Generation => {
 
 	if (errors.length > 0) return { ok: false, errors }
 
-	entries.sort(([a], [b]) => byCodeUnit(a, b))
 	return { ok: true, entries, source: renderSvgMapModule(entries) }
 }

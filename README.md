@@ -275,7 +275,10 @@ It walks `public/svgs` recursively and writes one entry per file, keyed by the f
 
 // prettier-ignore
 // biome-ignore format: generated
-export const svgMap = { "arrow-back": { "width": 24, "height": 24 }, "social/x": { "width": 32, "height": 32 } };
+export const svgMap = {
+	"arrow-back": { width: 24, height: 24 },
+	"social/x": { width: 32, height: 32 },
+};
 ```
 
 Each entry gets the `width` and `height` from the file's own root `<svg>`: its `width` and `height` when both are absolute numbers (`24` or `24px`), otherwise the width and height of its `viewBox`. The output is sorted and holds nothing that depends on where it ran, so committing it gives clean diffs. The two directives above the export keep Prettier and Biome from reformatting it, which would otherwise make `--check` report the committed file as stale.

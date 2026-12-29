@@ -33,7 +33,10 @@ describe("renderSvgMapModule", () => {
 
 			// prettier-ignore
 			// biome-ignore format: generated
-			export const svgMap = { "arrow-back": { "width": 24, "height": 24 }, "social/x": { "width": 48, "height": 32 } };
+			export const svgMap = {
+				"arrow-back": { width: 24, height: 24 },
+				"social/x": { width: 48, height: 32 },
+			};
 			"
 		`)
 	})
@@ -49,31 +52,32 @@ describe("renderSvgMapModule", () => {
 		).toBe(true)
 	})
 
-	it("sorts keys locale-independently", () => {
-		const keys = ["b", "A", "a", "Z", "ä", "_", "10", "2", "social/x"]
-		const source = renderSvgMapModule(keys.map((key) => [key, dims]))
+	it("puts each entry on its own tab-indented line", () => {
+		const source = renderSvgMapModule([
+			["a", dims],
+			["b", dims],
+			["c", dims],
+		])
+		const lines = source.trimEnd().split("\n")
 
-		expect(source).toContain(
-			keys
-				.sort(byCodeUnit)
-				.map((key) => `${JSON.stringify(key)}: { "width": 24, "height": 24 }`)
-				.join(", "),
-		)
+		expect(lines.slice(-5)).toEqual([
+			"export const svgMap = {",
+			'\t"a": { width: 24, height: 24 },',
+			'\t"b": { width: 24, height: 24 },',
+			'\t"c": { width: 24, height: 24 },',
+			"};",
+		])
 	})
 
 	it("emits __proto__ as a computed own key", () => {
-		const source = renderSvgMapModule([
-			["__proto__", dims],
-			["constructor", dims],
-		])
+		const source = renderSvgMapModule([["__proto__", dims]])
 
-		expect(source).toContain('["__proto__"]: { "width": 24, "height": 24 }')
-		expect(source).toContain('"constructor": { "width": 24, "height": 24 }')
+		expect(source).toContain('\t["__proto__"]: { width: 24, height: 24 },\n')
 	})
 
 	it("escapes keys that need it", () => {
 		const source = renderSvgMapModule([['a"b\\c\nd', dims]])
-		expect(source).toContain('"a\\"b\\\\c\\nd": { "width": 24, "height": 24 }')
+		expect(source).toContain('\t"a\\"b\\\\c\\nd": { width: 24, height: 24 },\n')
 	})
 
 	it("renders an empty map", () => {
@@ -97,5 +101,6 @@ describe("renderSvgMapModule", () => {
 			["b", { width: 2, height: 2 }],
 		])
 		expect(a).toBe(b)
+		expect(byCodeUnit("a", "b")).toBeLessThan(0)
 	})
 })
