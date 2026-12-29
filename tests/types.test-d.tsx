@@ -190,4 +190,15 @@ describe("generated svg map", () => {
 
 		const _valid = <logo.Svg svg="arrow-back" type="link" />
 	})
+
+	it("accepts a sprite on an svg entry", () => {
+		const sprite = createSvgConfig({
+			svgMap: {
+				arrow: { width: 24, height: 24, sprite: "nav.sprite.svg?v=1a2b3c" },
+			},
+			rootFolder: "/icons",
+		})
+
+		expectTypeOf(sprite.svgMap.arrow.sprite).toEqualTypeOf<string>()
+	})
 })

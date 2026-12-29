@@ -15,7 +15,8 @@ _Avoid_: icon set, sprite map, registry
 What a single key in the svg map maps to — the intrinsic dimensions of one SVG,
 plus optionally where to find it, what it depicts, and the `id` on the file's
 root element. That `id` is what lets a link render point at the file directly
-instead of at the definitions block; it is never rendered onto the element.
+instead of at the definitions block; it is never rendered onto the element. An
+entry may also name the sprite set its svg is in.
 _Avoid_: svg config, icon definition, svg data
 
 **Svg options**:
@@ -52,6 +53,12 @@ is why a config only ever defines the members it recognises. What the
 definitions block is rendered from.
 _Avoid_: registry, cache, list, store
 
+**Sprite set**:
+Svgs that always appear together and share one file, so one request brings in
+all of them. An svg entry names that file; each svg keeps its own file too.
+Opt-in, because the whole set loads as soon as one of its svgs renders.
+_Avoid_: bundle, group, symbol sheet
+
 ### Render types
 
 **Render type**:
@@ -62,11 +69,11 @@ _Avoid_: mode, variant, strategy, loading method
 The render type that fetches an SVG once into the definitions block and
 references it wherever it appears. One copy in the DOM, many places on screen,
 each still responsive to inherited styling. *Direct reference*: a link render
-of an svg entry with an `id` and a relative url, and without `onLoad`, which
-skips both the fetch and the definitions block and has the `<use>` point at the
-file itself; the browser loads it, still one request per file and still
-inheriting styling. Not a fourth render type: `type` stays `link`, and only
-link uses the entry's `id`.
+of an svg entry with an `id` or a sprite set, a relative url, and without
+`onLoad`, which skips both the fetch and the definitions block and has the
+`<use>` point at a file; the browser loads it, still one request per file and
+still inheriting styling. Not a fourth render type: `type` stays `link`, and
+only link uses the entry's `id` and `sprite`.
 _Avoid_: reference, use, sprite
 
 **Inline**:

@@ -4,6 +4,13 @@
 
 ### Added
 
+- **[Sprite sets](./README.md#sprite-sets).** An svg entry can name a `sprite`,
+  a file in `rootFolder` it shares with other svgs. A `type="link"` svg then
+  renders `<use href="/icons/nav.sprite.svg?v=1a2b3c#social/x">`, with the key
+  as fragment, so svgs that appear together cost one request. Opt-in: a sprite
+  loads all its svgs as soon as one renders. `sprite` wins over `id`; the other
+  render types and every fallback use the svg's own file. See
+  [ADR 0007](./docs/adr/0007-svgs-can-share-a-sprite-file.md).
 - **`react-svg generate --direct`** opts entries into [direct
   references](./README.md#direct-references): it adds `id` to every entry whose
   file is safe to reference straight away, and **edits your svg files** to insert
