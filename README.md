@@ -393,8 +393,6 @@ The browser then loads the file itself, so:
 - the `<use>` can point at the file with no provider above it, and never falls back to an inline render;
 - inherited styling still reaches the file's parts: `currentColor`, CSS variables, inherited `fill`, the root's presentation attributes, width/height and the viewBox origin all work.
 
-`npx @obelism/react-svg generate <folder> --out <file> --direct` adds the `id` to every entry that is safe to reference this way, and to the files that lack one; see [Generating the svg map](#generating-the-svg-map).
-
 What it does not do, measured in Chrome 161, Firefox 162 and WebKit 27.2:
 
 - **Nothing that uses `url(#…)`** — gradients, patterns, masks, clip paths, filters — renders in Safari/WebKit, so leave those files on the definitions block.

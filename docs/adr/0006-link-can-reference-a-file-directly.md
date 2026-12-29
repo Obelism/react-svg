@@ -46,9 +46,6 @@ reaches a DOM element, while an `id` prop on `<Svg>` still lands on the outer
 
 ## Consequences
 
-- The CLI's `--direct` flag opts entries in: it adds `id` to every entry whose
-  file is safe to reference this way, including the id attribute on files that
-  have none.
 - A direct reference bypasses the store entirely: no retry on a failed load and
   no development error. A missing file is a blank `<use>`, as in an `<img>`.
 - A direct reference leaves no linked-set entry and no id in the definitions
