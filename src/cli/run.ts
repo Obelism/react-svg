@@ -20,8 +20,7 @@ export type CliIO = {
 }
 
 export type ParsedCli =
-	| { help: true }
-	| { help: false; folder: string; out: string; check: boolean }
+	{ help: true } | { help: false; folder: string; out: string; check: boolean }
 
 const USAGE = `Usage: react-svg generate <folder> --out <file.ts> [--check]
 
