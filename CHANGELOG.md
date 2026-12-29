@@ -16,8 +16,10 @@
   such a `<use>`). Not usable for files that rely on `url(#…)` — gradients,
   patterns, masks, clip paths, filters fail in WebKit — or on a `<style>`
   element or SMIL animation (ignored in Firefox and WebKit); a missing file
-  stays blank with nothing logged, and the file must be same-origin. See the
-  README's *Direct references* section and `docs/adr/0006`.
+  stays blank with nothing logged, and the file must be same-origin. A directly
+  referenced file is parsed as strict XML — a missing `xmlns` or a bare `&`
+  makes it blank. See [Direct references](./README.md#direct-references) and
+  [ADR 0006](./docs/adr/0006-link-can-reference-a-file-directly.md).
 
 ## 3.1.0
 

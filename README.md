@@ -121,7 +121,7 @@ This is the key/value store for all SVGs you want in your application. The provi
 - `x` {number} - (optional) Horizontal start position of the SVG Viewbox
 - `y` {number} - (optional) Vertical start position of the SVG Viewbox
 - `alt` {string} - (optional) SVG alt text, rendered as the `<title>` of `link` and `inline` svgs. Leave it empty for decorative usage: no `<title>` is rendered then, so pass `aria-hidden` to hide the svg from assistive tech
-- `id` {string} - (optional) The id on the svg file's root element. Set it to let `type="link"` point straight at the file instead of fetching it into the definitions block; see [Direct references](#direct-references). Ignored by `inline`, `external` and custom renderers
+- `id` {string} - (optional) The id on the svg file's root element. Set it to let `type="link"` point straight at the file instead of fetching it into the definitions block; see [Direct references](#direct-references). Ignored by `inline`, `external` and custom renderers. A directly referenced file is parsed as strict XML by the browser, where the fetched path is forgiving: a missing `xmlns`, a bare `&` or another XML error makes it render blank, so set this only on files that are well-formed XML
 
 #### rootFolder
 
@@ -405,6 +405,7 @@ What it does not do, measured in Chrome 161, Firefox 162 and WebKit 27.2:
 - **`onLoad` is not supported.** Firefox fires no load or error event on a `<use>` pointing at a file. Passing `onLoad` falls back to the definitions block so the callback still fires.
 - **Absolute and protocol-relative urls fall back too.** A file behind another origin (`https:` and other schemes, `data:`, or a `//` url) can't be referenced this way, so the entry stays on the definitions block.
 - **Page CSS can't select the file's inner parts.** Your stylesheet has no access to anything inside the referenced file — style it through inherited properties and CSS variables, the way you would a shadow DOM. An `inline` render is the one to pick when you need to target inner elements.
+- **The file is parsed as strict XML, unlike the fetched path.** The browser parses a directly referenced file as XML; the fetched path goes through a forgiving parser. A missing `xmlns`, a bare `&`, or any other XML error makes a directly referenced file render blank. Leave those files on the definitions block or fix the XML first.
 
 The decision is made per render from the entry, the resolved url and `onLoad`: an entry with an `id` whose url is relative and that is rendered without `onLoad` uses a direct reference. Everything else behaves as before. `inline`, `external` and custom renderers ignore `id`.
 

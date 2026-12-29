@@ -7,19 +7,9 @@ import { BaseSvg } from "./BaseSvg"
 export type DirectSvgProps<SvgMapT extends SvgMap = SvgMap> =
 	SvgRendererProps<SvgMapT>
 
-/**
- * A `link` render pointing its `<use>` straight at the svg file, for an entry
- * with an `id`: the browser fetches the file, without this library's fetch or
- * a definitions block. See docs/adr/0006.
- *
- * An adapter at the renderer seam. It needs no provider, so it also stands in
- * for the inline fallback a link render would otherwise take. See
- * docs/adr/0004.
- */
+/** A `link` render that points its `<use>` at the svg file. Needs no provider. See docs/adr/0006. */
 export const DirectSvg = memo(
 	({
-		// `<svg>` has no url, loading or onLoad attribute, and the entry's id
-		// belongs to the file, not the element.
 		svg: _svg,
 		entry,
 		url,

@@ -12,6 +12,7 @@ import {
 } from "../config/SvgConfigContext"
 import type {
 	SvgConfig,
+	SvgEntry,
 	SvgMap,
 	SvgRenderer,
 	SvgRenderMap,
@@ -32,6 +33,21 @@ const BUILT_IN_RENDERERS: Record<string, SvgRenderer<SvgMap>> = {
 	link: LinkedSvg,
 	inline: InlineSvg,
 	external: SvgImage,
+}
+
+const pickRenderer = (
+	type: string,
+	entry: SvgEntry,
+	url: string,
+	onLoad: (() => void) | undefined,
+	useInlineFallback: boolean,
+	svgRenderers: Record<string, SvgRenderer<SvgMap>> | undefined,
+): SvgRenderer<SvgMap> | undefined => {
+	if (type === "link" && canReferenceDirectly(entry, url, onLoad)) {
+		return DirectSvg
+	}
+	if (type === "link" && useInlineFallback) return InlineSvg
+	return BUILT_IN_RENDERERS[type] || svgRenderers?.[type]
 }
 
 export type SvgProps<
@@ -104,21 +120,19 @@ const SvgComponent = memo(
 		// knows how a key becomes a url.
 		const url = resolveSvgUrl(resolvedConfig, key)
 
-		// The direct reference needs no provider, so it is checked before the
-		// definitions-block question.
-		const direct = type === "link" && canReferenceDirectly(entry, url, onLoad)
-
-		// Without a definition in the provider a link render would stay empty.
-		const linkWithoutDefinition =
-			type === "link" &&
+		const useInlineFallback =
 			!!config &&
+			type === "link" &&
 			!contextDefinesSvg(contextConfig, resolvedConfig, key)
 
-		const Renderer = direct
-			? DirectSvg
-			: linkWithoutDefinition
-				? InlineSvg
-				: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
+		const Renderer = pickRenderer(
+			String(type),
+			entry,
+			url,
+			onLoad,
+			useInlineFallback,
+			svgRenderers,
+		)
 
 		if (!Renderer) {
 			if (process.env.NODE_ENV !== "production") {

@@ -15,12 +15,15 @@ works in all three, 50 uses make 1 request.
 
 We decided an svg entry may declare that `id`. A link render with such an
 entry, a relative url and no `onLoad` uses an internal `DirectSvg` adapter
-instead of `LinkedSvg`: a `BaseSvg` around `<use href={`#`} />`,
-nothing else. It needs no provider, so it takes precedence over the
-no-provider inline fallback. The decision lives in one pure helper
-(`src/_shared/canReferenceDirectly.ts`). Inline, external and consumer renderers
-ignore `id`; the entry's `id` never reaches a DOM element, while an `id` prop
-on `<Svg>` still lands on the outer `<svg>`.
+instead of `LinkedSvg`: a `BaseSvg` around a `<use>` whose href is the file url
+followed by `#` and the id, nothing else. It needs no provider, so it takes
+precedence over the no-provider inline fallback. The decision lives in one pure
+helper (`src/_shared/canReferenceDirectly.ts`), which also declines a url that
+already has a fragment, one that trims or normalises to an absolute url
+including `//`, `\\` and `/\`, or one a browser would resolve cross-origin.
+Inline, external and consumer renderers ignore `id`; the entry's `id` never
+reaches a DOM element, while an `id` prop on `<Svg>` still lands on the outer
+`<svg>`.
 
 ## What did not work in the measurements
 
@@ -36,6 +39,10 @@ on `<Svg>` still lands on the outer `<svg>`.
   block, where it fires as before.
 - **Page CSS can't select the file's inner parts.** Only inherited properties
   and CSS variables cross the boundary.
+- **The file is parsed as strict XML.** The browser parses a directly referenced
+  file as XML, not as the forgiving HTML parser the fetched path goes through:
+  a missing `xmlns` or a bare `&` makes it blank. Set `id` only on files that
+  are well-formed XML.
 
 ## Consequences
 

@@ -160,6 +160,11 @@ describe("direct references", () => {
 		["an absolute url", { path: "https://cdn.test/icon.svg" }],
 		["a data url", { path: "data:image/svg+xml,<svg/>" }],
 		["a protocol-relative url", { path: "//cdn.test/icon.svg" }],
+		["a backslash protocol-relative url", { path: "\\\\cdn.test\\icon.svg" }],
+		["a mixed-slash protocol-relative url", { path: "/\\cdn.test/icon.svg" }],
+		["a padded protocol-relative url", { path: " \t//cdn.test/icon.svg" }],
+		["a padded absolute url", { path: " https://cdn.test/icon.svg " }],
+		["a padded scheme url", { path: "\nmailto:x" }],
 	])("falls back for %s", async (_label, { path }) => {
 		const { Svg, SvgProvider, config } = makeConfig({
 			icon: { width: 24, height: 24, id: "icon", path },
@@ -177,6 +182,26 @@ describe("direct references", () => {
 		await waitFor(() => {
 			expect(fetcher).toHaveBeenCalledTimes(1)
 		})
+	})
+
+	it.each([
+		["a url that already has a fragment", "/icons/arrow.svg#icon"],
+		["a padded url that has a fragment", " /a.svg#x "],
+	])("falls back for %s", async (_label, path) => {
+		const { Svg, SvgProvider, config } = makeConfig({
+			icon: { width: 24, height: 24, id: "icon", path },
+		})
+
+		const { container } = render(
+			<SvgProvider config={config}>
+				<Svg type="link" svg="icon" />
+			</SvgProvider>,
+		)
+
+		expect(container.querySelector("use")?.getAttribute("href")).toMatch(
+			/^#direct-/,
+		)
+		cleanup()
 	})
 
 	it("leaves entries without an id on the definitions block", async () => {
