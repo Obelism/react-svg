@@ -93,3 +93,49 @@ describe("plain components", () => {
 		const _invalid = <Svg svg="nope" config={config} />
 	})
 })
+
+// The shape a generated svg map has: compact plain data, every entry with the
+// same literal dimensions and no `alt`.
+const GENERATED_SVG_MAP = {
+	"arrow-back": { width: 24, height: 24 },
+	"social/x": { width: 48, height: 32 },
+}
+
+const generated = setupReactSvg({
+	svgMap: GENERATED_SVG_MAP,
+	rootFolder: "/icons",
+})
+
+describe("generated svg map", () => {
+	it("types the svg keys from the generated shape", () => {
+		const _valid = (
+			<generated.SvgProvider config={generated.config}>
+				<generated.Svg svg="arrow-back" />
+				<generated.Svg svg="social/x" type="inline" />
+				{/* @ts-expect-error unknown svg key */}
+				<generated.Svg svg="social" />
+			</generated.SvgProvider>
+		)
+
+		type GeneratedSvgProps = React.ComponentProps<typeof generated.Svg>
+		expectTypeOf<GeneratedSvgProps["svg"]>().toEqualTypeOf<
+			"arrow-back" | "social/x"
+		>()
+	})
+
+	it("resolves keys under the root folder without a path", () => {
+		expectTypeOf(generated.getSvgUrl("social/x")).toEqualTypeOf<string>()
+	})
+
+	it("accepts an alt override spread over a generated entry", () => {
+		const logo = setupReactSvg({
+			svgMap: {
+				...GENERATED_SVG_MAP,
+				"arrow-back": { ...GENERATED_SVG_MAP["arrow-back"], alt: "Back" },
+			},
+			rootFolder: "/icons",
+		})
+
+		const _valid = <logo.Svg svg="arrow-back" type="link" />
+	})
+})
