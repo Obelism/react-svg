@@ -59,6 +59,7 @@ describe("planDirectSvg", () => {
 	})
 
 	it.each([
+		["a switched default namespace", svg('<g xmlns=""><path/></g>')],
 		[
 			"a gradient after a closing tag",
 			svg(

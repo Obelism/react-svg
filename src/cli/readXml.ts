@@ -299,6 +299,23 @@ const checkPrefixes = (
 	return null
 }
 
+/** Two prefixes bound to one namespace make `a:x` and `b:x` the same attribute. */
+const repeatsExpandedName = (
+	attributes: Record<string, string>,
+	namespaces: Map<string, string>,
+): boolean => {
+	const seen = new Set<string>()
+	for (const attribute of Object.keys(attributes)) {
+		const colon = attribute.indexOf(":")
+		if (colon === -1 || attribute.startsWith("xmlns:")) continue
+		const namespace = namespaces.get(attribute.slice(0, colon))
+		const expanded = `${namespace} ${attribute.slice(colon + 1)}`
+		if (seen.has(expanded)) return true
+		seen.add(expanded)
+	}
+	return false
+}
+
 type Frame = { name: string; namespaces: Map<string, string> }
 
 /**
@@ -418,7 +435,12 @@ export const readXml = (source: string): XmlResult => {
 			if (attribute === "xmlns") namespaces.set("", value)
 			else if (attribute.startsWith("xmlns:")) {
 				const prefix = attribute.slice(6)
-				if (!prefix || prefix.includes(":") || !isNameStartChar(prefix)) {
+				if (
+					!prefix ||
+					prefix.includes(":") ||
+					!isNameStartChar(prefix) ||
+					!value
+				) {
 					return bad()
 				}
 				namespaces.set(prefix, value)
@@ -430,6 +452,7 @@ export const readXml = (source: string): XmlResult => {
 			namespaces,
 		)
 		if (prefixProblem) return { ok: false, reason: prefixProblem }
+		if (repeatsExpandedName(parsed.attributes, namespaces)) return bad()
 
 		const element: XmlElement = {
 			name: parsed.name,

@@ -67,6 +67,11 @@ describe("readXml", () => {
 			"an undeclared namespace prefix on an attribute",
 			`<svg xmlns="${SVG_NS}"><use xlink:href="#a"/></svg>`,
 		],
+		[
+			"one attribute through two prefixes",
+			`<svg xmlns="${SVG_NS}" xmlns:a="u" xmlns:b="u" a:x="1" b:x="2"/>`,
+		],
+		["an empty prefix declaration", `<svg xmlns="${SVG_NS}" xmlns:a=""/>`],
 		["an invalid entity", `<svg xmlns="${SVG_NS}"><title>&nbsp;</title></svg>`],
 		[
 			"a numeric reference to a zero character",

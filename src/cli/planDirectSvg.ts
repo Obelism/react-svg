@@ -53,6 +53,9 @@ const unsafeReason = (elements: XmlElement[]): string | null => {
 		if (lower === "script") return "contains a <script>"
 		if (lower === "foreignobject") return "contains <foreignObject>"
 		if (lower === "image") return "contains an <image>"
+		if (attributes.xmlns !== undefined && attributes.xmlns !== SVG_NS) {
+			return "switches to another default namespace"
+		}
 
 		for (const [attribute, value] of Object.entries(attributes)) {
 			if (isHref(attribute)) {
