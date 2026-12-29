@@ -11,7 +11,12 @@ import {
 import { basename, dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 
-import { CliError, generateSvgMap, readSvgFiles } from "./generateSvgMap"
+import {
+	CliError,
+	type DirectSummary,
+	generateSvgMap,
+	readSvgFiles,
+} from "./generateSvgMap"
 import { GENERATED_HEADER } from "./renderModule"
 
 export type CliIO = {
@@ -129,6 +134,17 @@ const writeAtomically = async (
 const resolveOutput = async (file: string): Promise<string> =>
 	realpath(file).catch(() => file)
 
+/** Writes behind a symlink, optionally creating the folder, keeping the mode. */
+const writeOutput = async (
+	file: string,
+	content: string,
+	options: { createFolder?: boolean } = {},
+): Promise<void> => {
+	const target = await resolveOutput(file)
+	if (options.createFolder) await mkdir(dirname(target), { recursive: true })
+	await writeAtomically(target, content, await modeOf(target))
+}
+
 const checkMessage = (
 	exists: boolean,
 	upToDate: boolean,
@@ -137,12 +153,6 @@ const checkMessage = (
 	if (!exists) return `${out} is missing; run react-svg generate`
 	if (!upToDate) return `${out} is out of date; run react-svg generate`
 	return null
-}
-
-type DirectSummary = {
-	referenced: number
-	declined: [path: string, reason: string][]
-	rewrites: Map<string, string>
 }
 
 const writeSummary = (io: CliIO, summary: DirectSummary): void => {
@@ -158,23 +168,29 @@ const writeSummary = (io: CliIO, summary: DirectSummary): void => {
 /** Writes the changed svg files, each target once, then the map module when it changed. */
 const writeDirect = async (
 	folder: string,
-	rewrites: Map<string, string>,
+	summary: DirectSummary,
 	writeMap: { file: string; source: string } | null,
 ): Promise<void> => {
 	const targets = new Map<string, string>()
-	for (const [path, content] of rewrites) {
+	for (const [path, content] of summary.rewrites) {
 		const target = await resolveOutput(resolve(folder, path))
 		if (!targets.has(target)) targets.set(target, content)
 	}
 
-	for (const [target, content] of targets) {
-		await writeAtomically(target, content, await modeOf(target))
-	}
-
-	if (writeMap) {
-		const target = await resolveOutput(writeMap.file)
-		await mkdir(dirname(target), { recursive: true })
-		await writeAtomically(target, writeMap.source, await modeOf(target))
+	try {
+		for (const [target, content] of targets) {
+			await writeOutput(target, content)
+		}
+		if (writeMap) {
+			await writeOutput(writeMap.file, writeMap.source, {
+				createFolder: true,
+			})
+		}
+	} catch (error) {
+		const message = describeFsError(error) ?? (error as Error).message
+		throw new CliError(
+			`${message}; some svg files may already have an id and the map may be out of date — rerunning is safe`,
+		)
 	}
 }
 
@@ -206,12 +222,7 @@ const generate = async (argv: string[], io: CliIO): Promise<number> => {
 
 	const upToDate =
 		existing !== null && normalize(existing) === normalize(result.source)
-
-	const summary: DirectSummary = {
-		referenced: result.direct.keys.size,
-		declined: result.direct.declined,
-		rewrites: result.rewrites,
-	}
+	const summary = result.direct
 
 	if (check) {
 		const problem = checkMessage(existing !== null, upToDate, outArg)
@@ -219,8 +230,8 @@ const generate = async (argv: string[], io: CliIO): Promise<number> => {
 			io.stderr(`react-svg: ${problem}`)
 			return 1
 		}
-		if (direct && result.rewrites.size > 0) {
-			const names = [...result.rewrites.keys()]
+		if (direct && summary.rewrites.size > 0) {
+			const names = [...summary.rewrites.keys()]
 			io.stderr(
 				`react-svg: ${names.length} svg file(s) still need an id: ${names.join(", ")}; run react-svg generate --direct`,
 			)
@@ -231,10 +242,10 @@ const generate = async (argv: string[], io: CliIO): Promise<number> => {
 	}
 
 	if (direct) {
-		if (!upToDate || result.rewrites.size > 0) {
+		if (!upToDate || summary.rewrites.size > 0) {
 			await writeDirect(
 				folder,
-				result.rewrites,
+				summary,
 				upToDate ? null : { file: outFile, source: result.source },
 			)
 		}
@@ -243,10 +254,7 @@ const generate = async (argv: string[], io: CliIO): Promise<number> => {
 	}
 
 	if (!upToDate) {
-		const target = await resolveOutput(outFile)
-		const mode = await modeOf(target)
-		await mkdir(dirname(target), { recursive: true })
-		await writeAtomically(target, result.source, mode)
+		await writeOutput(outFile, result.source, { createFolder: true })
 	}
 
 	return 0

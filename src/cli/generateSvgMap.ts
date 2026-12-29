@@ -17,9 +17,17 @@ export type SvgFile = {
 	path: string
 	key: string
 	source?: string
-	/** Raw bytes when they aren't valid UTF-8; only `--direct` needs to care. */
-	invalidUtf8?: boolean
+	bytes?: Buffer
 	error?: string
+}
+
+export type DirectSummary = {
+	/** Files referenced directly. */
+	referenced: number
+	/** Path → its new content, for files given an id. */
+	rewrites: Map<string, string>
+	/** Path and reason for every file left on the definitions block. */
+	declined: [path: string, reason: string][]
 }
 
 export type Generation =
@@ -27,10 +35,7 @@ export type Generation =
 			ok: true
 			entries: SvgMapEntry[]
 			source: string
-			/** File path → its new content, for files `--direct` gave an id. */
-			rewrites: Map<string, string>
-			/** Keys referenced directly, and the files with a reason they aren't. */
-			direct: { keys: Set<string>; declined: [path: string, reason: string][] }
+			direct: DirectSummary
 	  }
 	| { ok: false; errors: string[] }
 
@@ -90,11 +95,7 @@ const readSvg = async (
 ): Promise<SvgFile> => {
 	try {
 		const bytes = await readFile(file)
-		try {
-			return { path, key, source: UTF8.decode(bytes) }
-		} catch {
-			return { path, key, source: bytes.toString("latin1"), invalidUtf8: true }
-		}
+		return { path, key, bytes, source: bytes.toString("utf8") }
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code
 		return {
@@ -105,6 +106,15 @@ const readSvg = async (
 					? "dangling symlink"
 					: `cannot read file: ${code ?? (error as Error).message}`,
 		}
+	}
+}
+
+/** Decodes the file's bytes when they are valid UTF-8, or null. */
+const decodeUtf8 = (bytes: Buffer): string | null => {
+	try {
+		return UTF8.decode(bytes)
+	} catch {
+		return null
 	}
 }
 
@@ -137,10 +147,10 @@ export const generateSvgMap = (
 	const entries: SvgMapEntry[] = []
 	const errors: string[] = []
 	const rewrites = new Map<string, string>()
-	const keys = new Set<string>()
 	const declined: [path: string, reason: string][] = []
+	let referenced = 0
 
-	for (const { path, key, source, invalidUtf8, error } of files) {
+	for (const { path, key, source, bytes, error } of files) {
 		if (error) {
 			errors.push(`${path}: ${error}`)
 			continue
@@ -156,21 +166,20 @@ export const generateSvgMap = (
 			continue
 		}
 
-		if (invalidUtf8) {
-			declined.push([path, "is not valid UTF-8"])
-			entries.push([key, result.dimensions])
-			continue
-		}
+		const decoded = bytes ? decodeUtf8(bytes) : (source ?? "")
+		const plan =
+			decoded === null
+				? ({ ok: false, reason: "is not valid UTF-8" } as const)
+				: planDirectSvg(decoded)
 
-		const plan = planDirectSvg(source ?? "")
 		if (!plan.ok) {
 			declined.push([path, plan.reason])
 			entries.push([key, result.dimensions])
 			continue
 		}
 
-		keys.add(key)
-		if (plan.source !== null) rewrites.set(path, plan.source)
+		referenced++
+		if (plan.rewritten !== null) rewrites.set(path, plan.rewritten)
 		entries.push([key, { ...result.dimensions, id: plan.id }])
 	}
 
@@ -180,7 +189,6 @@ export const generateSvgMap = (
 		ok: true,
 		entries,
 		source: renderSvgMapModule(entries),
-		rewrites,
-		direct: { keys, declined },
+		direct: { referenced, rewrites, declined },
 	}
 }

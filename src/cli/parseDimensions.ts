@@ -1,5 +1,5 @@
 import type { SvgEntry } from "../config/types"
-import { parseOpenTag, rootStart } from "./parseTags"
+import { readOpenTag, rootStart } from "./parseTags"
 
 export type Dimensions = Pick<SvgEntry, "width" | "height">
 
@@ -61,7 +61,7 @@ export const parseDimensions = (source: string): DimensionsResult => {
 	if (start === -1 || source[start] !== "<")
 		return { error: "no <svg> root element" }
 
-	const root = parseOpenTag(source, start)
+	const root = readOpenTag(source, start)
 	if (!root) return { error: "the root tag is malformed" }
 	if (root.name !== "svg")
 		return { error: `root element is <${root.name}>, not <svg>` }

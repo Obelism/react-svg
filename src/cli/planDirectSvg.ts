@@ -1,114 +1,131 @@
-import { openTagEnd, parseOpenTag, rootStart, scanMarkup } from "./parseTags"
+import type { XmlElement } from "./readXml"
+import { readXml } from "./readXml"
+
+const SVG_NS = "http://www.w3.org/2000/svg"
 
 const VALID_ID = /^[A-Za-z_][\w-]*$/
 
-const URL_IN_VALUE = /url\(/i
+const SMIL = new Set([
+	"animate",
+	"animateTransform",
+	"animateMotion",
+	"set",
+	"discard",
+	"mpath",
+])
 
-const SMIL = new Set(["animate", "animateTransform", "animateMotion", "set"])
-
-/** `svg:href` is an href; `xlink:href` too. */
 const localName = (name: string): string =>
 	name.slice(name.lastIndexOf(":") + 1)
 
-const isHref = (attribute: string): boolean =>
-	localName(attribute).toLowerCase() === "href"
+const isHref = (name: string): boolean =>
+	localName(name).toLowerCase() === "href"
 
-/** A doctype with an internal subset can declare entities. */
-const DOCTYPE_WITH_SUBSET = /<!doctype[^>]*\[/i
+/** `\72 ` → `r`, `\X` → `X`. */
+const decodeCssEscapes = (value: string): string =>
+	value.replace(
+		/\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\([\s\S])/g,
+		(_match, hex, char) => {
+			if (hex !== undefined) {
+				const code = parseInt(hex, 16)
+				return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ""
+			}
+			return char as string
+		},
+	)
+
+/**
+ * Whether a value could be read as `url(`: character references are already
+ * decoded; CSS comments and backslash escapes are removed or decoded here.
+ */
+const usesUrlFunction = (value: string): boolean =>
+	/url\(/i.test(decodeCssEscapes(value.replace(/\/\*[\s\S]*?\*\//g, "")))
 
 export type DirectPlan =
-	| { ok: true; id: string; source: string | null }
+	| { ok: true; id: string; rewritten: string | null }
 	| { ok: false; reason: string }
 
-type Analysis = { unsafe: string } | { ids: Set<string> }
+const unsafeReason = (elements: XmlElement[]): string | null => {
+	for (const { name, attributes } of elements) {
+		const lower = localName(name).toLowerCase()
 
-const analyse = (source: string, from: number): Analysis => {
-	const ids = new Set<string>()
-	let at = from
+		if (lower === "style") return "uses a <style> element"
+		if (SMIL.has(localName(name))) return `animates with <${name}>`
+		if (lower === "script") return "contains a <script>"
+		if (lower === "foreignobject") return "contains <foreignObject>"
+		if (lower === "image") return "contains an <image>"
 
-	for (;;) {
-		const tag = scanMarkup(source, at)
-		if (tag.end === at) break
-		at = tag.end
-
-		if (tag.kind === "ignored" || tag.kind === "close" || tag.kind === "text") {
-			continue
-		}
-
-		const lower = localName(tag.name).toLowerCase()
-
-		if (lower === "style") return { unsafe: "uses a <style> element" }
-		if (SMIL.has(localName(tag.name))) {
-			return { unsafe: `animates with <${tag.name}>` }
-		}
-		if (lower === "script") return { unsafe: "contains a <script>" }
-		if (lower === "foreignobject") return { unsafe: "contains <foreignObject>" }
-		if (lower === "image") return { unsafe: "contains an <image>" }
-
-		for (const [attribute, value] of Object.entries(tag.attributes)) {
-			const name = localName(attribute).toLowerCase()
-
-			if (name === "id") ids.add(value)
-
+		for (const [attribute, value] of Object.entries(attributes)) {
 			if (isHref(attribute)) {
 				if (!value.trim().startsWith("#")) {
-					return { unsafe: `references another file with ${attribute}` }
+					return `references another file with ${attribute}`
 				}
 				continue
 			}
-
-			if (URL_IN_VALUE.test(value)) {
-				return { unsafe: "uses url(#…), which Safari doesn't resolve" }
+			if (usesUrlFunction(value)) {
+				return "uses url(#…), which Safari doesn't resolve"
 			}
 		}
 	}
-
-	return { ids }
+	return null
 }
 
-const pickId = (wanted: string, ids: Set<string>): string => {
-	if (!ids.has(wanted)) return wanted
+const pickId = (ids: Set<string>): string => {
+	if (!ids.has("icon")) return "icon"
 	for (let n = 1; ; n++) {
-		const candidate = `${wanted}-${n}`
+		const candidate = `icon-${n}`
 		if (!ids.has(candidate)) return candidate
 	}
 }
 
 /**
  * Whether an svg file can be referenced directly, and with which root id.
- * `source` is the file with that id inserted, or null when it already has one.
+ * `rewritten` is the file with that id inserted, or null when it already has one.
  */
 export const planDirectSvg = (source: string): DirectPlan => {
-	const start = rootStart(source)
-	const root = start === -1 ? null : parseOpenTag(source, start)
-	if (root?.name !== "svg") {
-		return { ok: false, reason: "has no <svg> root" }
+	const read = readXml(source)
+	if (!read.ok) return { ok: false, reason: read.reason }
+	const { root, elements } = read.document
+
+	if (root.name !== "svg") return { ok: false, reason: "has no <svg> root" }
+	if (root.attributes.xmlns !== SVG_NS) {
+		return { ok: false, reason: "has no xmlns" }
 	}
 
-	const openEnd = openTagEnd(source, start)
-	if (openEnd === -1)
-		return { ok: false, reason: "the root tag is not well-formed" }
+	const ids = new Set<string>()
+	for (const { attributes } of elements) {
+		if (attributes.id !== undefined) ids.add(attributes.id)
+	}
 
-	if (DOCTYPE_WITH_SUBSET.test(source)) {
-		return {
-			ok: false,
-			reason: "has a doctype subset, which can define entities",
+	const rootId = root.attributes.id
+	if (rootId !== undefined) {
+		if (!VALID_ID.test(rootId)) {
+			return { ok: false, reason: `has an unusable root id "${rootId}"` }
+		}
+		let usedElsewhere = false
+		for (const element of elements) {
+			if (element !== root && element.attributes.id === rootId) {
+				usedElsewhere = true
+				break
+			}
+		}
+		if (usedElsewhere) {
+			return {
+				ok: false,
+				reason: `uses the root id "${rootId}" on another element`,
+			}
 		}
 	}
 
-	const result = analyse(source, openEnd)
-	if ("unsafe" in result) return { ok: false, reason: result.unsafe }
+	const unsafe = unsafeReason(elements)
+	if (unsafe) return { ok: false, reason: unsafe }
 
-	const rootId = root.attributes.id
-	if (rootId !== undefined && VALID_ID.test(rootId)) {
-		return { ok: true, id: rootId, source: null }
-	}
+	if (rootId !== undefined) return { ok: true, id: rootId, rewritten: null }
 
-	const id = pickId("icon", result.ids)
-	const at = start + "<svg".length
-	return {
-		ok: true,
-		id,
-		source: `${source.slice(0, at)} id="${id}"${source.slice(at)}`,
+	const id = pickId(ids)
+	const rewritten = `${source.slice(0, root.nameEnd)} id="${id}"${source.slice(root.nameEnd)}`
+	const recheck = readXml(rewritten)
+	if (!recheck.ok || recheck.document.root.attributes.id !== id) {
+		return { ok: false, reason: "cannot add an id to the root safely" }
 	}
+	return { ok: true, id, rewritten }
 }

@@ -1,6 +1,11 @@
 export type OpenTag = {
 	name: string
 	attributes: Record<string, string>
+	/** Index just past the tag's closing `>`. */
+	end: number
+	/** Index just past the element name. */
+	nameEnd: number
+	selfClosing: boolean
 }
 
 const isSpace = (char: string | undefined): boolean =>
@@ -10,8 +15,16 @@ const isSpace = (char: string | undefined): boolean =>
 	char === "\r" ||
 	char === "\f"
 
+const isNameStartChar = (char: string | undefined): boolean =>
+	char !== undefined &&
+	(/[A-Za-z_]/.test(char) ||
+		(char.charCodeAt(0) >= 0xc0 && char.charCodeAt(0) <= 0xff))
+
 const isNameChar = (char: string | undefined): boolean =>
-	char !== undefined && !isSpace(char) && !"/>=<".includes(char)
+	char !== undefined &&
+	(isNameStartChar(char) ||
+		/[0-9.-]/.test(char) ||
+		(char.charCodeAt(0) >= 0xb7 && char.charCodeAt(0) <= 0xff))
 
 const skipSpace = (source: string, at: number): number => {
 	while (isSpace(source[at])) at++
@@ -58,40 +71,10 @@ const skipDoctype = (source: string, start: number): number => {
 	return -1
 }
 
-const skipName = (source: string, at: number): number => {
-	let scan = at
-	while (isNameChar(source[scan])) scan++
-	return scan
-}
-
-/** Index just past the tag starting at `start`, or -1 when malformed. */
-export const openTagEnd = (source: string, start: number): number => {
-	let scan = skipName(source, start + 1)
-
-	for (;;) {
-		scan = skipSpace(source, scan)
-		if (scan >= source.length) return -1
-		if (source[scan] === ">") return scan + 1
-		if (source.slice(scan, scan + 2) === "/>") return scan + 2
-		if (!isNameChar(source[scan])) return -1
-
-		scan = skipName(source, scan)
-		scan = skipSpace(source, scan)
-		if (source[scan] !== "=") continue
-
-		scan = skipSpace(source, scan + 1)
-		const quote = source[scan]
-		if (quote !== '"' && quote !== "'") return -1
-		const valueEnd = source.indexOf(quote, scan + 1)
-		if (valueEnd === -1) return -1
-		scan = valueEnd + 1
-	}
-}
-
 const isDoctypeAt = (source: string, at: number): boolean =>
 	source.slice(at, at + 9).toLowerCase() === "<!doctype"
 
-/** First element's start: past a leading BOM, XML declaration, comments and doctype, or -1. */
+/** Index of the root element: past a BOM, XML declaration, comments and doctype, or -1. */
 export const rootStart = (source: string): number => {
 	let at = source.charCodeAt(0) === 0xfeff ? 1 : 0
 
@@ -115,22 +98,30 @@ export const rootStart = (source: string): number => {
 	}
 }
 
-export const parseOpenTag = (source: string, start: number): OpenTag | null => {
-	const end = openTagEnd(source, start)
-	if (end === -1) return null
-
-	let scan = skipName(source, start + 1)
+/**
+ * Walk the open tag starting at `start`, tolerant of malformed input: the
+ * dimension parser accepts files the strict XML reader would reject.
+ */
+export const readOpenTag = (source: string, start: number): OpenTag | null => {
+	let scan = start + 1
+	if (!isNameStartChar(source[scan])) return null
+	while (isNameChar(source[scan])) scan++
 	const name = source.slice(start + 1, scan)
+	const nameEnd = scan
 	const attributes: Record<string, string> = {}
 
 	for (;;) {
 		scan = skipSpace(source, scan)
-		if (source[scan] === ">") return { name, attributes }
-		if (source.slice(scan, scan + 2) === "/>") return { name, attributes }
+		if (scan >= source.length) return null
+		if (source[scan] === ">")
+			return { name, attributes, end: scan + 1, nameEnd, selfClosing: false }
+		if (source.slice(scan, scan + 2) === "/>")
+			return { name, attributes, end: scan + 2, nameEnd, selfClosing: true }
+		if (!isNameChar(source[scan]) && source[scan] !== ":") return null
 
-		const nameStart = scan
-		scan = skipName(source, scan)
-		const attribute = source.slice(nameStart, scan)
+		const attributeStart = scan
+		while (isNameChar(source[scan]) || source[scan] === ":") scan++
+		const attribute = source.slice(attributeStart, scan)
 
 		scan = skipSpace(source, scan)
 		if (source[scan] !== "=") {
@@ -139,79 +130,11 @@ export const parseOpenTag = (source: string, start: number): OpenTag | null => {
 		}
 
 		scan = skipSpace(source, scan + 1)
-		const quote = source[scan] as string
+		const quote = source[scan]
+		if (quote !== '"' && quote !== "'") return null
 		const valueEnd = source.indexOf(quote, scan + 1)
+		if (valueEnd === -1) return null
 		attributes[attribute] = source.slice(scan + 1, valueEnd)
 		scan = valueEnd + 1
-	}
-}
-
-export type Tag =
-	| {
-			kind: "open"
-			name: string
-			attributes: Record<string, string>
-			selfClosing: boolean
-			start: number
-			end: number
-	  }
-	| { kind: "close"; name: string; start: number; end: number }
-	| { kind: "ignored"; start: number; end: number }
-	| { kind: "text"; start: number; end: number }
-
-const until = (source: string, from: number, closing: string): number => {
-	const end = source.indexOf(closing, from)
-	return end === -1 ? source.length : end + closing.length
-}
-
-/** The next token of markup from `at`: an element tag, a run of text, or markup to ignore. */
-export const scanMarkup = (source: string, at: number): Tag => {
-	if (at >= source.length) return { kind: "text", start: at, end: at }
-
-	if (source[at] !== "<" || !/[a-zA-Z_!?]/.test(source[at + 1] ?? "")) {
-		const next = source.indexOf("<", at)
-		return { kind: "text", start: at, end: next === -1 ? source.length : next }
-	}
-
-	if (source.startsWith("<!--", at)) {
-		return { kind: "ignored", start: at, end: until(source, at + 4, "-->") }
-	}
-	if (source.startsWith("<![CDATA[", at)) {
-		return { kind: "ignored", start: at, end: until(source, at + 9, "]]>") }
-	}
-	if (source.startsWith("<?", at)) {
-		return { kind: "ignored", start: at, end: until(source, at + 2, "?>") }
-	}
-	if (source[at + 1] === "!") {
-		return { kind: "ignored", start: at, end: until(source, at + 2, ">") }
-	}
-
-	const end = openTagEnd(source, at)
-
-	if (source[at + 1] === "/") {
-		return {
-			kind: "close",
-			name: source.slice(at + 2, skipName(source, at + 2)),
-			start: at,
-			end: end === -1 ? until(source, at + 2, ">") : end,
-		}
-	}
-
-	const tag = parseOpenTag(source, at)
-	if (!tag) {
-		const close = source.indexOf(">", at)
-		return {
-			kind: "ignored",
-			start: at,
-			end: close === -1 ? source.length : close + 1,
-		}
-	}
-
-	return {
-		kind: "open",
-		...tag,
-		selfClosing: source.slice(at, end).endsWith("/>"),
-		start: at,
-		end,
 	}
 }
