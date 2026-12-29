@@ -1,0 +1,9 @@
+{
+	"$schema": "./node_modules/wrangler/config-schema.json",
+	"name": "react-svg-site",
+	"compatibility_date": "2026-12-26",
+	"observability": { "enabled": true },
+	"workers_dev": true,
+	"routes": [{ "pattern": "svg.obelism.studio", "custom_domain": true }],
+	// `stet()` adds the rest when it builds: `npx @obelism/stet config` shows it
+}

@@ -1,0 +1,5 @@
+{
+	"extends": "@obelism/stet/tsconfig.json",
+	"compilerOptions": { "allowImportingTsExtensions": true },
+	"include": ["src", "waku.config.ts", "worker-configuration.d.ts"]
+}

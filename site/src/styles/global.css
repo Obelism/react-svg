@@ -1,0 +1,300 @@
+@font-face {
+	font-family: "Geist";
+	font-weight: 400 900;
+	src: url("/fonts/Geist-core.woff2") format("woff2");
+	font-display: swap;
+	unicode-range:
+		U+0020-007E, U+00A0, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+
+@font-face {
+	font-family: "Geist";
+	font-weight: 400 900;
+	src: url("/fonts/Geist-ext.woff2") format("woff2");
+	font-display: swap;
+	unicode-range:
+		U+00A1-00AC, U+00AE-0113, U+0116-012B, U+012E-0137, U+0139-013E, U+0141-0148, U+014A-014D,
+		U+0150-017E, U+0192, U+0219, U+021B, U+02D9-02DA, U+03C0, U+1E83, U+2020, U+2022, U+2039-203A,
+		U+20AC, U+2122, U+2190-2193, U+2197, U+21B3, U+21B5, U+2202, U+2206, U+2211-2212, U+221A,
+		U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+25CF;
+}
+
+@font-face {
+	font-family: "Geist Mono";
+	font-weight: 400 900;
+	src: url("/fonts/GeistMono-core.woff2") format("woff2");
+	font-display: swap;
+	unicode-range:
+		U+0020-007E, U+00A0, U+2013-2014, U+2018-2019, U+201C-201D, U+2026;
+}
+
+@font-face {
+	font-family: "Geist Mono";
+	font-weight: 400 900;
+	src: url("/fonts/GeistMono-ext.woff2") format("woff2");
+	font-display: swap;
+	unicode-range:
+		U+00A1-00AC, U+00AE-0113, U+0116-012B, U+012E-0131, U+0134-0137, U+0139-013E, U+0141-0148,
+		U+014A-014D, U+0150-017E, U+0192, U+0219, U+021B, U+02D9-02DA, U+03C0, U+1E83, U+2020, U+2022,
+		U+2039-203A, U+20AC, U+2122, U+2190-2193, U+2197, U+21B3, U+21B5, U+2202, U+2206, U+2211-2212,
+		U+221A, U+221E, U+222B, U+2248, U+2260, U+2264-2265, U+2500, U+2502, U+250C, U+2510, U+2514,
+		U+2518, U+25CF;
+}
+
+@font-face {
+	font-family: "Geist Fallback";
+	src: local("Arial"), local("ArialMT"), local("Liberation Sans");
+	size-adjust: 104.7553%;
+	ascent-override: 95.9379%;
+	descent-override: 28.1609%;
+	line-gap-override: 0%;
+}
+
+:root {
+	color-scheme: light dark;
+
+	--page: #fff;
+	--tile: #f2f0ec;
+	--actions: #e8e5df;
+	--card: #fff;
+	--selected: #f2f0ec;
+	--ink: #171614;
+	--ink-soft: #44403c;
+	--ink-muted: #69645e;
+	--hairline: #ece9e4;
+	--border-soft: #dcd8d1;
+	--accent: #d4821e;
+	--positive: #1e702d;
+	--focus: #b06200;
+	--panel-ink: #171614;
+	--butter: #f8e9b0;
+	--butter-ink: #6b4e07;
+	--code: #1f1d1b;
+
+	--font-base: "Geist", "Geist Fallback", system-ui, sans-serif;
+	--font-mono: "Geist Mono", ui-monospace, monospace;
+	--radius-tile: 14px;
+	--radius-card: 16px;
+	--space-tile: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--page: #0d0c0b;
+		--tile: #1d1b19;
+		--actions: #2d2b28;
+		--card: #2d2b28;
+		--selected: #4a463f;
+		--ink: #f2f0ec;
+		--ink-soft: #d6d2cc;
+		--ink-muted: #a09a92;
+		--hairline: #2c2a27;
+		--border-soft: #403d39;
+		--positive: #7dbe7a;
+		--focus: #d4821e;
+		--panel-ink: #2d2b28;
+		--butter: #544214;
+		--butter-ink: #f5de8c;
+	}
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	background: var(--page);
+	color: var(--ink);
+	font: 400 1rem / 1.6 var(--font-base);
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3 {
+	margin: 0;
+	font-weight: 500;
+	text-wrap: balance;
+}
+
+h1,
+h2 {
+	font-size: 2rem;
+	line-height: 2.25rem;
+	letter-spacing: -0.028em;
+}
+
+h3 {
+	font-size: 1.125rem;
+	text-wrap: wrap;
+	line-height: 1.625rem;
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+a {
+	color: inherit;
+}
+
+code,
+pre {
+	font-family: var(--font-mono);
+}
+
+code {
+	font-size: 0.875em;
+}
+
+pre {
+	margin: 0;
+}
+
+::selection {
+	background: var(--ink);
+	color: var(--page);
+}
+
+:focus-visible {
+	outline: 2px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.shell {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-tile);
+	max-width: 90rem;
+	min-height: 100vh;
+	margin-inline: auto;
+	padding: var(--space-tile);
+}
+
+.shell > main {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: var(--space-tile);
+}
+
+.shell > main:focus {
+	outline: none;
+}
+
+.skip {
+	position: absolute;
+	top: 0.75rem;
+	left: 0.75rem;
+	z-index: 2;
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.75rem;
+	padding-inline: 1.25rem;
+	border-radius: 999px;
+	background: var(--ink);
+	color: var(--page);
+}
+
+.skip:not(:focus) {
+	clip-path: inset(50%);
+	pointer-events: none;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.keep {
+	white-space: nowrap;
+}
+
+.tile {
+	min-width: 0;
+	padding: 1.5rem;
+	border-radius: var(--radius-tile);
+	background: var(--tile);
+}
+
+.pair {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--space-tile);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.625rem;
+}
+
+.button {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	min-height: 2.5rem;
+	padding-inline: 1.125rem;
+	border-radius: 999px;
+	background: var(--ink);
+	color: var(--page);
+	font-size: 0.875rem;
+	font-weight: 500;
+	line-height: 1.25rem;
+	text-decoration: none;
+}
+
+/* A 44px target on a 40px button */
+.button::after {
+	position: absolute;
+	inset: -2px 0;
+	content: "";
+}
+
+.button.quiet {
+	background: var(--actions);
+	color: var(--ink);
+}
+
+.button:hover {
+	opacity: 0.86;
+}
+
+.missing {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	align-items: flex-start;
+	justify-content: center;
+	gap: 1.25rem;
+}
+
+@media (min-width: 48rem) {
+	h2 {
+		font-size: 2.625rem;
+		line-height: 2.875rem;
+	}
+
+	.tile {
+		padding: 4rem;
+	}
+}
+
+@media (min-width: 64rem) {
+	.pair {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+}

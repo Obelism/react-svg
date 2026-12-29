@@ -13,6 +13,8 @@
 			"!.next",
 			"!dist",
 			"!build",
+			"!**/pages.gen.ts",
+			"!**/worker-configuration.d.ts",
 			"!**/*.svg"
 		]
 	},
