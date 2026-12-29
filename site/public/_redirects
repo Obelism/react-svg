@@ -1,0 +1,3 @@
+# /docs has no page of its own
+/docs /docs/getting-started 301
+/docs/ /docs/getting-started 301

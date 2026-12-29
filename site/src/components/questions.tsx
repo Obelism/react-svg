@@ -4,18 +4,33 @@ import styles from "./questions.module.css"
 const QUESTIONS: [string, ReactNode][] = [
 	[
 		"How is this different from SVGR?",
-		"SVGR makes components. This keeps the files, with no build plugin.",
+		<>
+			<a href="/docs/svgr">SVGR</a> makes components. This keeps the files, with
+			no build plugin.
+		</>,
 	],
-	["Does it work with Next.js?", "Yes, also in server components."],
+	[
+		"Does it work with Next.js?",
+		<>
+			Yes, also in <a href="/docs/nextjs">server components</a>.
+		</>,
+	],
 	[
 		"Can I change the colour of an SVG?",
 		<>
-			Yes, with <code>currentColor</code>. Not for external, which is an image.
+			Yes, with{" "}
+			<a href="/docs/styling">
+				<code>currentColor</code>
+			</a>
+			. Not for external, which is an image.
 		</>,
 	],
 	[
 		"Is it an SVG sprite?",
-		"Only if you group them. By default each SVG keeps its own file.",
+		<>
+			Only if you <a href="/docs/sprites">group them</a>. By default each SVG
+			keeps its own file.
+		</>,
 	],
 	[
 		"Is this the react-svg package?",
@@ -28,14 +43,20 @@ const QUESTIONS: [string, ReactNode][] = [
 const LIMITS: [string, ReactNode][] = [
 	[
 		"Trusted files only",
-		"Link and inline can put the file’s markup in your page.",
+		<>
+			Link and inline can put the file’s{" "}
+			<a href="/docs/security">markup in your page</a>.
+		</>,
 	],
 	["Small sets", "For a handful of icons, components are fine."],
 	[
 		"Gradients and masks",
 		<>
-			Files with these skip <span className="keep">--direct</span>, as Safari
-			can’t show them.
+			Files with these skip{" "}
+			<a href="/docs/direct-references" className="keep">
+				--direct
+			</a>
+			, as Safari can’t show them.
 		</>,
 	],
 ]

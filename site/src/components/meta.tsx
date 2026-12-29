@@ -5,11 +5,13 @@ export function Meta({
 	title,
 	description,
 	path,
+	type = "website",
 }: {
 	title: string
 	description: string
 	/** Left out for a page that has no address of its own. */
 	path?: string
+	type?: "website" | "article"
 }): ReactNode {
 	const url = path && ORIGIN + path
 	return (
@@ -21,7 +23,7 @@ export function Meta({
 					<link rel="canonical" href={url} />
 					<meta property="og:title" content={title} />
 					<meta property="og:description" content={description} />
-					<meta property="og:type" content="website" />
+					<meta property="og:type" content={type} />
 					<meta property="og:site_name" content={NAME} />
 					<meta property="og:url" content={url} />
 					<meta property="og:image" content={`${ORIGIN}/og.png`} />

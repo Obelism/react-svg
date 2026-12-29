@@ -1,4 +1,13 @@
-import { DESCRIPTION, DOCS, GITHUB, NAME, NPM, PACKAGE } from "../../site.ts"
+import docs from "virtual:docs"
+import {
+	DESCRIPTION,
+	docPath,
+	GITHUB,
+	NAME,
+	NPM,
+	ORIGIN,
+	PACKAGE,
+} from "../../site.ts"
 
 export const GET = async (): Promise<Response> =>
 	new Response(`# ${NAME}
@@ -7,7 +16,18 @@ export const GET = async (): Promise<Response> =>
 
 Install: \`npm install ${PACKAGE}\`
 
-- [Docs](${DOCS})
+## Docs
+
+${docs
+	.map(
+		(doc) =>
+			`- [${doc.title}](${ORIGIN}${docPath(doc.slug)}.md): ${doc.description}`,
+	)
+	.join("\n")}
+
+## More
+
+- [All docs in one file](${ORIGIN}/llms-full.txt)
 - [GitHub](${GITHUB})
 - [npm](${NPM})
 `)

@@ -11,6 +11,10 @@
 /RSC/*
   X-Robots-Tag: noindex
 
+# The markdown twin of a page, which is the page to index
+/docs/:slug.md
+  Link: <https://svg.obelism.studio/docs/:slug>; rel="canonical"
+
 # The same build on workers.dev is a preview, not the site
 https://:worker.:account.workers.dev/*
   X-Robots-Tag: noindex

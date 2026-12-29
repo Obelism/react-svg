@@ -2,6 +2,8 @@
 
 > A performant way to load and show SVG in React applications.
 
+[Documentation](https://svg.obelism.studio)
+
 <p>
     <a aria-label="NPM version" href="https://www.npmjs.com/package/@obelism/react-svg">
         <img alt="" src="https://badgen.net/npm/v/@obelism/react-svg">
