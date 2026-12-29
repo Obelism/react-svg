@@ -2,6 +2,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 
 import { CliError } from "./cliError"
+import { hasFirstLine } from "./generatedFile"
 import { parseDimensions } from "./parseDimensions"
 import { planDirectSvg } from "./planDirectSvg"
 import { renderSvgMapModule, type SvgMapEntry } from "./renderModule"
@@ -14,15 +15,12 @@ import {
 	type Sprite,
 } from "./spriteSets"
 
-export { CliError }
-
 export type SvgFile = {
 	/** Relative to the folder, forward slashes, with extension. */
 	path: string
 	key: string
 	source?: string
 	bytes?: Buffer
-	/** The real path, behind any symlinks. */
 	target?: string
 	error?: string
 }
@@ -42,7 +40,7 @@ export type Generation =
 			entries: SvgMapEntry[]
 			source: string
 			direct: DirectSummary
-			sprites?: Sprite[]
+			sprites: Sprite[]
 	  }
 	| { ok: false; errors: string[] }
 
@@ -126,11 +124,10 @@ const decodeUtf8 = (bytes: Buffer): string | null => {
 	}
 }
 
-/** A `*.sprite.svg` this command wrote; anyone else's is an svg like any other. */
 const isGeneratedSprite = async (file: string): Promise<boolean> => {
 	if (!file.endsWith(SPRITE_SUFFIX)) return false
 	const source = await readFile(file, "utf8").catch(() => "")
-	return source.replace(/^\uFEFF/, "").split(/\r?\n/, 1)[0] === SPRITE_COMMENT
+	return hasFirstLine(source, SPRITE_COMMENT)
 }
 
 export const readSvgFolder = async (
@@ -241,7 +238,9 @@ export const generateSvgMap = (
 		),
 	)
 	const spriteOf = new Map<string, string>()
-	for (const { file, version, members } of sprites) {
+	for (const sprite of sprites) {
+		if (sprite.empty) continue
+		const { file, version, members } = sprite
 		for (const key of members) spriteOf.set(key, `${file}?v=${version}`)
 	}
 	const withSprites = entries.map(([key, entry]): SvgMapEntry => {
@@ -254,6 +253,6 @@ export const generateSvgMap = (
 		entries: withSprites,
 		source: renderSvgMapModule(withSprites),
 		direct: { referenced, rewrites, declined },
-		...(options.sets?.length ? { sprites } : {}),
+		sprites,
 	}
 }

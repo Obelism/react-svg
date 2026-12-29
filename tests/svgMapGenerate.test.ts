@@ -27,6 +27,7 @@ describe("generateSvgMap", () => {
 				rewrites: new Map(),
 				declined: [],
 			},
+			sprites: [],
 		})
 	})
 

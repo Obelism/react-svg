@@ -15,7 +15,7 @@ export type SetRequest = { name: string; items: string[] }
 const SET_NAME = /^[A-Za-z0-9_-]+$/
 
 export const parseSets = (flags: readonly string[]): SetRequest[] => {
-	const names = new Set<string>()
+	const names = new Map<string, string>()
 
 	return flags.map((flag) => {
 		const at = flag.indexOf("=")
@@ -26,14 +26,20 @@ export const parseSets = (flags: readonly string[]): SetRequest[] => {
 				`malformed --set "${flag}"; expected <name>=<key>[,<key>…] with a name of letters, digits, _ or -`,
 			)
 		}
-		if (names.has(name))
-			throw new CliError(`set "${name}" is given more than once`)
-		names.add(name)
+		// macOS and Windows would write both to one file
+		const other = names.get(name.toLowerCase())
+		if (other !== undefined) {
+			throw new CliError(
+				other === name
+					? `set "${name}" is given more than once`
+					: `sets "${other}" and "${name}" differ only in case`,
+			)
+		}
+		names.set(name.toLowerCase(), name)
 		return { name, items }
 	})
 }
 
-/** Set name → its keys, sorted. */
 export const resolveSets = (
 	requests: readonly SetRequest[],
 	keys: readonly string[],
@@ -78,45 +84,43 @@ const ENTITIES: Record<string, string> = {
 	"'": "&apos;",
 }
 
-/** Astral characters become references: readXml rejects them written out. */
-const escapeAttribute = (value: string): string => {
-	let out = ""
-	for (const char of value) {
-		const code = char.codePointAt(0) as number
-		if (code > 0xffff || code === 9 || code === 10 || code === 13) {
-			out += `&#${code};`
-		} else out += ENTITIES[char] ?? char
-	}
-	return out
-}
+const escapeAttribute = (value: string): string =>
+	value.replace(
+		/[&<>"'\t\n\r]/g,
+		(char) => ENTITIES[char] ?? `&#${char.charCodeAt(0)};`,
+	)
 
 const ARIA_REFS = new Set([
-	"aria-labelledby",
-	"aria-describedby",
+	"aria-activedescendant",
 	"aria-controls",
+	"aria-describedby",
+	"aria-details",
+	"aria-errormessage",
+	"aria-flowto",
+	"aria-labelledby",
 	"aria-owns",
 ])
 
-const SPACES = /[ \t\n\r\f]+/
+const SPACE = /[ \t\n\r\f]/
+
+const splitIds = (value: string): string[] => value.split(SPACE).filter(Boolean)
 
 const isHref = (name: string): boolean =>
 	name.slice(name.lastIndexOf(":") + 1) === "href"
 
-/** An id named by an attribute: `token` is its position in an aria id list. */
 type Reference = {
 	element: number
 	attribute: string
+	/** Position in an aria id list. */
 	token: number
 	target: number
 }
 
+/** A `#` alone names nothing, so it has no target and isn't missing one either. */
 const fragmentTarget = (
-	value: string,
+	fragment: string,
 	ids: Map<string, number>,
 ): number | undefined => {
-	const trimmed = value.trim()
-	if (!trimmed.startsWith("#")) return
-	const fragment = trimmed.slice(1)
 	const exact = ids.get(fragment)
 	if (exact !== undefined) return exact
 	try {
@@ -126,8 +130,9 @@ const fragmentTarget = (
 	}
 }
 
-/** Every reference that resolves within the file. */
-const referencesIn = (elements: XmlElement[]): Reference[] => {
+const referencesIn = (
+	elements: XmlElement[],
+): { references: Reference[] } | { reason: string } => {
 	const ids = new Map<string, number>()
 	elements.forEach(({ attributes }, index) => {
 		const { id } = attributes
@@ -135,27 +140,32 @@ const referencesIn = (elements: XmlElement[]): Reference[] => {
 	})
 
 	const references: Reference[] = []
-	elements.forEach(({ attributes }, element) => {
+	for (const [element, { attributes }] of elements.entries()) {
 		for (const [attribute, value] of Object.entries(attributes)) {
 			if (isHref(attribute)) {
-				const target = fragmentTarget(value, ids)
-				if (target !== undefined) {
-					references.push({ element, attribute, token: 0, target })
+				const fragment = value.trim().slice(1)
+				if (!value.trim().startsWith("#") || !fragment) continue
+				const target = fragmentTarget(fragment, ids)
+				if (target === undefined) {
+					return {
+						reason: `references "#${fragment}", which isn't in the file`,
+					}
 				}
+				references.push({ element, attribute, token: 0, target })
 			} else if (ARIA_REFS.has(attribute)) {
-				value
-					.split(SPACES)
-					.filter(Boolean)
-					.forEach((item, token) => {
-						const target = ids.get(item)
-						if (target !== undefined) {
-							references.push({ element, attribute, token, target })
+				for (const [token, item] of splitIds(value).entries()) {
+					const target = ids.get(item)
+					if (target === undefined) {
+						return {
+							reason: `references "${item}" in ${attribute}, which isn't in the file`,
 						}
-					})
+					}
+					references.push({ element, attribute, token, target })
+				}
 			}
 		}
-	})
-	return references
+	}
+	return { references }
 }
 
 type Member = {
@@ -165,7 +175,6 @@ type Member = {
 	text: string
 }
 
-/** New ids by element index; the root takes the key. */
 const renameIds = (
 	key: string,
 	elements: XmlElement[],
@@ -174,7 +183,7 @@ const renameIds = (
 	const renamed = new Map<number, string>([[0, key]])
 	elements.forEach(({ attributes }, index) => {
 		if (index === 0 || attributes.id === undefined) return
-		const base = `${key}-${attributes.id}`.replace(/[ \t\n\r\f]/g, "_")
+		const base = `${key}-${attributes.id}`.split(SPACE).join("_")
 		let id = base
 		for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
 		taken.add(id)
@@ -183,7 +192,6 @@ const renameIds = (
 	return renamed
 }
 
-/** The source from the root's `<` to its end tag, with ids and references renamed. */
 const rewriteMember = (
 	source: string,
 	{ root, elements, rootEnd }: XmlDocument,
@@ -191,7 +199,11 @@ const rewriteMember = (
 	ids: Map<number, string>,
 ): string => {
 	const edits: { start: number; end: number; text: string }[] = []
-	const replace = (element: XmlElement, attribute: string, value: string) => {
+	const replace = (
+		element: XmlElement,
+		attribute: string,
+		value: string,
+	): void => {
 		const [start, end] = element.valueSpans[attribute] as [number, number]
 		edits.push({ start, end, text: escapeAttribute(value) })
 	}
@@ -219,9 +231,7 @@ const rewriteMember = (
 			replace(element, attribute, `#${ids.get(target)}`)
 			continue
 		}
-		const tokens = (element.attributes[attribute] as string)
-			.split(SPACES)
-			.filter(Boolean)
+		const tokens = splitIds(element.attributes[attribute] as string)
 		for (const { token, target } of group) {
 			tokens[token] = ids.get(target) as string
 		}
@@ -248,9 +258,11 @@ const prepare = (
 	const unsafe = unsafeReason(document.elements)
 	if (unsafe) return { reason: unsafe }
 
-	const references = referencesIn(document.elements)
+	const found = referencesIn(document.elements)
+	if ("reason" in found) return found
+	const { references } = found
 	if (
-		/[ \t\n\r\f]/.test(key) &&
+		SPACE.test(key) &&
 		references.some(
 			({ attribute, target }) => target === 0 && !isHref(attribute),
 		)
@@ -273,8 +285,7 @@ const prepare = (
 	}
 }
 
-/** Why the sprite doesn't hold its members as intended, or null when it does. */
-const checkSprite = (
+const spriteProblem = (
 	sprite: string,
 	members: readonly Member[],
 ): string | null => {
@@ -299,9 +310,7 @@ const checkSprite = (
 		if (start === undefined) return `"${key}" is not in it`
 		for (const { element, attribute, token, target } of references) {
 			const value = elements[start + element]?.attributes[attribute] ?? ""
-			const found = isHref(attribute)
-				? value.slice(1)
-				: value.split(SPACES).filter(Boolean)[token]
+			const found = isHref(attribute) ? value.slice(1) : splitIds(value)[token]
 			if (found !== elements[start + target]?.attributes.id) {
 				return `a reference in "${key}" no longer resolves`
 			}
@@ -313,13 +322,11 @@ const checkSprite = (
 export type Sprite = {
 	name: string
 	file: string
-	/** Null when no member can go in. */
-	content: string | null
-	members: string[]
-	/** Key and reason. */
 	leftOut: [key: string, reason: string][]
-	version: string
-}
+} & (
+	| { empty: true }
+	| { empty: false; content: string; version: string; members: string[] }
+)
 
 export const composeSprite = (
 	name: string,
@@ -339,10 +346,7 @@ export const composeSprite = (
 		else members.push(member)
 	}
 
-	const keys = members.map(({ key }) => key)
-	if (members.length === 0) {
-		return { name, file, content: null, members: keys, leftOut, version: "" }
-	}
+	if (members.length === 0) return { name, file, leftOut, empty: true }
 
 	const content = [
 		SPRITE_COMMENT,
@@ -352,11 +356,19 @@ export const composeSprite = (
 		"",
 	].join("\n")
 
-	const problem = checkSprite(content, members)
+	const problem = spriteProblem(content, members)
 	if (problem) {
 		throw new CliError(`cannot build ${file}: ${problem}; nothing was written`)
 	}
 
 	const version = createHash("sha256").update(content).digest("hex").slice(0, 8)
-	return { name, file, content, members: keys, leftOut, version }
+	return {
+		name,
+		file,
+		leftOut,
+		empty: false,
+		content,
+		version,
+		members: members.map(({ key }) => key),
+	}
 }

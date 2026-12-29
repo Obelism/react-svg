@@ -44,7 +44,6 @@ export type DirectPlan =
 	| { ok: true; id: string; rewritten: string | null }
 	| { ok: false; reason: string }
 
-/** Why the elements can't be referenced directly, the root's id aside. */
 export const unsafeReason = (elements: XmlElement[]): string | null => {
 	for (const { name, attributes } of elements) {
 		const lower = localName(name).toLowerCase()

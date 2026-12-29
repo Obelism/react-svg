@@ -43,4 +43,5 @@ library adds nothing to it.
   either, and ids have to be unique across the whole file.
 - The CLI's `--set` flag writes the sprites. It renames ids at the positions its
   xml reader found them, so the rest of each svg is copied as written, with line
-  endings as LF.
+  endings as LF. An svg referring to an id it doesn't hold is left out, as the
+  reference could bind to another member.

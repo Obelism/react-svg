@@ -7,7 +7,6 @@ export type XmlElement = {
 	tagEnd: number
 	/** Attribute name → start and end of its value as written, inside the quotes. */
 	valueSpans: Record<string, [number, number]>
-	/** 0 for the root. */
 	depth: number
 }
 
@@ -106,9 +105,11 @@ const readAttributeValue = (source: string, at: number): Reference | null => {
 			scan = reference.end
 			continue
 		}
-		if (!isXmlChar(char.charCodeAt(0))) return null
-		value += char === "\r" || char === "\n" || char === "\t" ? " " : char
-		scan++
+		const code = source.codePointAt(scan) as number
+		if (!isXmlChar(code)) return null
+		const whole = String.fromCodePoint(code)
+		value += char === "\r" || char === "\n" || char === "\t" ? " " : whole
+		scan += whole.length
 	}
 
 	return null
@@ -268,8 +269,9 @@ const readText = (source: string, start: number): number => {
 			continue
 		}
 		if (char === "]" && source.slice(scan, scan + 3) === "]]>") return -1
-		if (!isXmlChar(char.charCodeAt(0))) return -1
-		scan++
+		const code = source.codePointAt(scan) as number
+		if (!isXmlChar(code)) return -1
+		scan += code > 0xffff ? 2 : 1
 	}
 	return scan
 }

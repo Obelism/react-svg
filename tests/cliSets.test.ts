@@ -141,7 +141,16 @@ describe("react-svg generate --set", () => {
 		],
 		["an unknown key", ["--set", "nav=nope"], '"nope"'],
 		["a pattern matching nothing", ["--set", "nav=nope/*"], '"nope/*"'],
-		["a key in two sets", ["--set", "a=arrow", "--set", "b=arrow"], '"arrow"'],
+		[
+			"a key in two sets",
+			["--set", "a=arrow", "--set", "b=arrow"],
+			'"arrow" is in both set "a" and set "b"',
+		],
+		[
+			"set names differing only in case",
+			["--set", "nav=arrow", "--set", "Nav=menu"],
+			'sets "nav" and "Nav" differ only in case',
+		],
 		[
 			"a pattern overlapping another set",
 			["--set", "a=social/x", "--set", "b=social/*"],
@@ -161,8 +170,8 @@ describe("react-svg generate --set", () => {
 	it("renames ids and their references per member", () => {
 		const body = (label: string) =>
 			`<title id="t">${label}</title><path id="p" d="M0 0" /><use href="#p" />` +
-			`<use xlink:href='#p' /><g aria-labelledby="t  p" aria-describedby="t" aria-controls="p" aria-owns="p missing" />` +
-			`<a href="#elsewhere" data-note="#p"><text>href="#p" id="p"</text></a>` +
+			`<use xlink:href='#p' /><g aria-labelledby="t  p" aria-describedby="t" aria-controls="p" aria-owns="p" />` +
+			`<a data-note="#p"><text>href="#p" id="p"</text></a>` +
 			`<!-- <use href="#p"/> -->`
 		const xlink = ' xmlns:xlink="http://www.w3.org/1999/xlink"'
 		write("icons/a.svg", icon(body("A"), xlink))
@@ -173,8 +182,8 @@ describe("react-svg generate --set", () => {
 		const sprite = read("icons/s.sprite.svg")
 		expect(sprite).toContain(
 			`<title id="a-t">A</title><path id="a-p" d="M0 0" /><use href="#a-p" />` +
-				`<use xlink:href='#a-p' /><g aria-labelledby="a-t a-p" aria-describedby="a-t" aria-controls="a-p" aria-owns="a-p missing" />` +
-				`<a href="#elsewhere" data-note="#p"><text>href="#p" id="p"</text></a>` +
+				`<use xlink:href='#a-p' /><g aria-labelledby="a-t a-p" aria-describedby="a-t" aria-controls="a-p" aria-owns="a-p" />` +
+				`<a data-note="#p"><text>href="#p" id="p"</text></a>` +
 				`<!-- <use href="#p"/> -->`,
 		)
 		expect(sprite).toContain('<title id="b-t">B</title>')
@@ -317,6 +326,28 @@ describe("react-svg generate --set", () => {
 		expect(run("--set", "nav=arrow", "--direct", "--check").status).toBe(0)
 	})
 
+	it("with --direct, edits every svg but the members", () => {
+		const members = ["icons/arrow.svg", "icons/social/x.svg"]
+		const others = [
+			"icons/menu.svg",
+			"icons/logo.svg",
+			"icons/social/deep/y.svg",
+		]
+		const before = members.map(read)
+
+		const result = run("--set", "nav=arrow,social/x", "--direct")
+
+		expect(result.status).toBe(0)
+		expect(members.map(read)).toEqual(before)
+		for (const path of others) expect(read(path)).toContain('<svg id="icon" ')
+		for (const key of ["menu", "logo", "social/deep/y"]) {
+			expect(mapLine(key)).toContain('id: "icon" }')
+		}
+		for (const key of ["arrow", "social/x"]) {
+			expect(mapLine(key)).toMatch(/height: 24, sprite: "nav\.sprite\.svg\?v=/)
+		}
+	})
+
 	it("with --direct, does not edit a member's file through a symlink", () => {
 		const before = read("icons/arrow.svg")
 		symlinkSync("arrow.svg", join(root, "icons/alias.svg"))
@@ -438,6 +469,90 @@ describe("react-svg generate --set", () => {
 			expect(result.stderr).toContain("sprites may already be written")
 			expect(result.stderr).toContain("rerunning is safe")
 			expect(existsSync(join(root, "svgMap.ts"))).toBe(false)
+		},
+	)
+
+	const ARIA = [
+		"aria-activedescendant",
+		"aria-controls",
+		"aria-describedby",
+		"aria-details",
+		"aria-errormessage",
+		"aria-flowto",
+		"aria-labelledby",
+		"aria-owns",
+	]
+
+	it("renames the ids in every aria id attribute", () => {
+		const body = (id: string): string =>
+			`<path id="${id}" /><g ${ARIA.map((name) => `${name}="${id}"`).join(" ")} />`
+		write("icons/a.svg", icon(body("p")))
+
+		expect(run("--set", "s=a").status).toBe(0)
+
+		expect(read("icons/s.sprite.svg")).toContain(body("a-p"))
+	})
+
+	it.each([
+		['<use href="#menu" />', 'references "#menu"'],
+		[
+			'<use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#x" />',
+			'references "#x"',
+		],
+		...ARIA.map((name) => [
+			`<path id="p" /><g ${name}="p menu" />`,
+			`references "menu" in ${name}`,
+		]),
+	])("leaves a member with %s out of the sprite", (body, reason) => {
+		write("icons/a.svg", icon(body))
+
+		const result = run("--set", "s=a,menu")
+
+		expect(result.status).toBe(0)
+		expect(result.stdout).toContain(
+			`react-svg: a.svg: ${reason}, which isn't in the file; left out of set s`,
+		)
+		expect(members("icons/s.sprite.svg").map((m) => m.id)).toEqual(["menu"])
+	})
+
+	it("keeps a member with a bare # link, which can't bind to anything", () => {
+		write("icons/a.svg", icon('<a href="#"><path /></a>'))
+
+		expect(run("--set", "s=a").status).toBe(0)
+		expect(members("icons/s.sprite.svg")).toHaveLength(1)
+	})
+
+	it("references an svg with a dangling reference directly all the same", () => {
+		write("icons/a.svg", icon('<use href="#x" /><g aria-owns="y" />'))
+
+		expect(run("--direct").status).toBe(0)
+		expect(mapLine("a")).toContain('id: "icon"')
+	})
+
+	it("writes emoji in svgs and keys as they are", () => {
+		write("icons/😀.svg", icon('<title>🎉</title><path data-a="🎉" />'))
+
+		expect(run("--set", "s=😀").status).toBe(0)
+
+		expect(read("icons/s.sprite.svg")).toContain(
+			`<svg id="😀" ${NS} viewBox="0 0 24 24"><title>🎉</title><path data-a="🎉" /></svg>`,
+		)
+		parse("icons/s.sprite.svg")
+	})
+
+	it.each(["Nav.sprite.svg", "NAV.sprite.svg"])(
+		"refuses a sprite differing only in case from %s",
+		(existing) => {
+			write(`icons/${existing}`, `${COMMENT}\n${SVG_OPEN}\n</svg>\n`)
+			const before = snapshot()
+
+			for (const check of [[], ["--check"]]) {
+				const result = run("--set", "nav=arrow", ...check)
+
+				expect(result.status).toBe(1)
+				expect(result.stderr).toContain(`differs only in case from ${existing}`)
+			}
+			expect(snapshot()).toEqual(before)
 		},
 	)
 })
