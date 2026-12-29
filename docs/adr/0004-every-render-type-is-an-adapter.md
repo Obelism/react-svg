@@ -30,8 +30,10 @@ conventions, each correct only for its own `rootFolder`.
   which is what the branch order did before. `link`, `inline` and `external`
   cannot be replaced, only added to.
 - `folder` is gone from the renderer props and `url` replaces it, so the rule
-  turning an svg key into a url lives only in `resolveSvgUrl`. This breaks v2
-  renderers and is listed in the README's migration table.
+  turning an svg key into a url lives only in `resolveSvgUrl`; a link's direct
+  href ([ADR-0006](./0006-link-can-reference-a-file-directly.md),
+  [ADR-0007](./0007-svgs-can-share-a-sprite-file.md)) lives in `getDirectHref`.
+  This breaks v2 renderers and is listed in the README's migration table.
 - It also fixes a consequence of the old protocol rather than only tidying it:
   because a renderer only ever had `rootFolder`, an entry's `path` override was
   silently ignored by every custom render type, which produced a plausible url

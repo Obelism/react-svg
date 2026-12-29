@@ -463,7 +463,7 @@ svgMap: {
 
 The whole file loads with the first svg that renders, so one file per svg stays the default. Change the query whenever the content changes, so a cached sprite is not used for svgs it does not hold yet.
 
-It is a [direct reference](#direct-references), with the same limits. Each svg still needs its own file: it is used by `inline`, `external`, custom renderers and `getSvgUrl`, and by a `link` render with `onLoad` or with an absolute or protocol-relative `rootFolder`. `sprite` wins over `id`, and is ignored without a `rootFolder` or when it or the key contains a `#`.
+It is a [direct reference](#direct-references), with the same limits. Each svg still needs its own file: it is used by `inline`, `external`, custom renderers and `getSvgUrl`, and by a `link` render with `onLoad` or with an absolute or protocol-relative `rootFolder`. `sprite` wins over `id`, and is ignored without a `rootFolder` or when the sprite's url or the key contains a `#`.
 
 ### Types
 

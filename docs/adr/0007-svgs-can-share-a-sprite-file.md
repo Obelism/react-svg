@@ -37,6 +37,7 @@ library adds nothing to it.
   `getSvgUrl` and every fallback of the link render use it, so a member of a
   sprite exists twice.
 - A sprite needs a `rootFolder`; without one it is ignored.
-- A key or a `sprite` containing `#` can't form the url, so it is ignored too.
+- A key, `rootFolder` or `sprite` containing `#` can't form the url, so the
+  `sprite` is ignored too.
 - What doesn't work in a directly referenced file doesn't work in a sprite
   either, and ids have to be unique across the whole file.

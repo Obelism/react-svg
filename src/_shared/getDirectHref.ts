@@ -14,18 +14,15 @@ const spriteHref = (
 	rootFolder: string | undefined,
 ): string | undefined => {
 	if (!sprite || typeof rootFolder !== "string") return
-	if (sprite.includes("#") || key.includes("#")) return
+	if (key.includes("#")) return
 	const url = joinSvgPath(rootFolder, sprite)
-	return isAbsolute(url) ? undefined : `${url}#${key}`
+	return url.includes("#") || isAbsolute(url) ? undefined : `${url}#${key}`
 }
 
 const fileHref = ({ id }: SvgEntry, url: string): string | undefined =>
 	id && !url.includes("#") && !isAbsolute(url) ? `${url}#${id}` : undefined
 
-/**
- * Where a `link` render can point its `<use>` without a provider, if anywhere:
- * the entry's sprite, else its own file. See docs/adr/0006 and 0007.
- */
+/** Where a `link` render can point its `<use>` without a provider. See docs/adr/0006 and 0007. */
 export const getDirectHref = (
 	entry: SvgEntry,
 	key: string,

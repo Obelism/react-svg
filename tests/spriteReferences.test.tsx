@@ -111,6 +111,12 @@ describe("sprite references", () => {
 		expect(hrefOf(svgMap, "arrow", "https://cdn.test/i")).toBe("/own.svg#icon")
 	})
 
+	it("ignores the sprite when the rootFolder has a #", () => {
+		const svgMap = { arrow: { ...ENTRY, id: "icon", path: "/own.svg" } }
+
+		expect(hrefOf(svgMap, "arrow", "/i#x")).toBe("/own.svg#icon")
+	})
+
 	it("ignores the sprite without a rootFolder", () => {
 		const own = { ...ENTRY, path: "/own.svg" }
 
