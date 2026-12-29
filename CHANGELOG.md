@@ -15,6 +15,14 @@
 
 ### Changed
 
+- **A 200 that is an HTML document is never injected as svg markup.** An SPA
+  fallback or login page served for a missing svg file used to be inserted into
+  the definitions block or the inline svg. A body that starts with a doctype or
+  an `<html>` tag now fails without a retry; bare svg fragments are unaffected.
+- **Ids inside different svg files no longer collide.** An id that a file both
+  declares and references — gradients, masks, clip paths, filters — is renamed
+  per file when the markup is stored. Unreferenced ids are untouched. Class
+  names in `<style>` blocks are not scoped.
 - **An `onLoad` that sets state no longer loops.** The link and external
   renders re-fired `onLoad` on every render when the callback changed identity,
   and an external render could fire it twice, once from `complete` and once

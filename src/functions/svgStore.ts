@@ -5,6 +5,7 @@ import * as shim from "use-sync-external-store/shim"
 
 import { getSvgId } from "../_shared/getSvgId"
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
+import { scopeSvgIds } from "../_shared/scopeSvgIds"
 import { useSvgConfig } from "../config/SvgConfigContext"
 import { shouldRetrySvgFetch, svgFetcher } from "./svgFetcher"
 
@@ -70,7 +71,10 @@ const loadSvg = (url: string): void => {
 		svgFetcher(url).then(
 			(markup): void => {
 				inFlight.delete(url)
-				markupByUrl.set(url, Object.freeze({ __html: markup }))
+				markupByUrl.set(
+					url,
+					Object.freeze({ __html: scopeSvgIds(markup, url) }),
+				)
 				emit(url)
 			},
 			(error: Error): void => {
