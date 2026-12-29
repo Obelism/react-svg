@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import {
+	SvgContentError,
 	SvgFetchError,
 	shouldRetrySvgFetch,
 	svgFetcher,
@@ -27,6 +28,42 @@ describe("svgFetcher", () => {
 			name: "SvgFetchError",
 			status: 404,
 		})
+	})
+
+	it.each([
+		"<!DOCTYPE html><html><body>app</body></html>",
+		"<!doctype html>\n<html></html>",
+		'  \n\t<html lang="en"></html>',
+		"\uFEFF<html></html>",
+		"<!-- served by an SPA -->\n<!doctype html><html></html>",
+		"<!-- a --><!-- b --><HTML></HTML>",
+		'<?xml version="1.0"?><!doctype html>',
+	])("refuses an html document: %j", async (body) => {
+		vi.stubGlobal("fetch", async () => new Response(body))
+
+		await expect(svgFetcher("/icon.svg")).rejects.toBeInstanceOf(
+			SvgContentError,
+		)
+	})
+
+	it("does not retry a 200 that turned out to be an html document", async () => {
+		vi.stubGlobal("fetch", async () => new Response("<!doctype html><html>"))
+
+		const error = await svgFetcher("/icon.svg").catch((e: Error) => e)
+
+		expect(error).toBeInstanceOf(SvgContentError)
+		expect(shouldRetrySvgFetch(error as Error)).toBe(false)
+	})
+
+	it.each([
+		'<path d="M0 0"/>',
+		'<svg xmlns="http://www.w3.org/2000/svg"><path/></svg>',
+		'<?xml version="1.0"?><svg/>',
+		"<!-- note --><svg/>",
+	])("keeps serving an svg fragment: %j", async (body) => {
+		vi.stubGlobal("fetch", async () => new Response(body))
+
+		await expect(svgFetcher("/icon.svg")).resolves.toBe(body)
 	})
 })
 

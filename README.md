@@ -321,6 +321,12 @@ The CLI exits 1 with a message naming every file it could not size — one witho
 
 The `link` and `inline` render types fetch the raw SVG file contents and insert them into the DOM as markup (needed to make `fill`/`stroke` etc. controllable via CSS, and to support `<use>` references). Only point `svgMap` paths / `rootFolder` at SVGs you control and trust (bundled assets, your own CDN) — never at user-uploaded or otherwise untrusted SVG content, since a malicious SVG can include `<script>` tags or event handler attributes. The `external` render type (a plain `<img>`) does not have this risk, since browsers don't execute scripts inside image-loaded SVGs.
 
+### Ids inside an svg
+
+An svg file often declares ids of its own — a gradient, a clip path, a mask — and references them within the same file. Two files that both call one `id="a"` would collide once both are on the page, so an id that its file both declares and references is renamed to a file-scoped one (`_<hash of the url>-a`) when the markup is stored. The rename covers `id` attributes, `url(#…)` and `href="#…"` references, `aria-labelledby`/`aria-describedby`, SMIL `begin`/`end` events, and `#id` selectors in a `<style>` block.
+
+Ids a file declares but never references are left alone, so you can still target them from your own CSS or JS when the svg is rendered inline. **Class names inside a `<style>` block are not scoped**: `.a` from one file and `.a` from another share a name. Name your classes per file if that matters to you.
+
 ### Preloading critical icons
 
 For the `link` and `inline` types, the SVG content is always fetched over the network before there's anything to paint — so an above-the-fold icon (a logo, a nav icon) can show up empty for a moment on a cold page load while that fetch resolves. Thanks to the internal markup cache, this only affects the *first* time a given icon is requested in a browser session — every later mount of that same icon resolves from cache instantly.
