@@ -314,6 +314,36 @@ export const { SvgProvider, Svg, config } = setupReactSvg({
 
 The CLI exits 1 with a message naming every file it could not size — one without a usable `width`/`height` or `viewBox`, or whose root element is not `<svg>` — and writes nothing when it does. It also refuses to overwrite a file at the output path that does not carry the generated header. Run `npx @obelism/react-svg generate --help` for the full usage.
 
+### `--direct`
+
+```sh
+npx @obelism/react-svg generate public/svgs --out src/svg-map.ts --direct
+```
+
+With `--direct`, the CLI adds an `id` to every entry whose file is safe to reference directly (see [Direct references](#direct-references)): `<use href="/svgs/arrow.svg#icon">` instead of a definitions block entry. **It edits your svg files**: a file whose root `<svg>` has no `id` gets ` id="icon"` inserted directly after `<svg` (or `icon-1`, `icon-2`… when another element already uses the id). Nothing else in the file changes — not its bytes, BOM, line endings or formatting — and a file whose root already has an id matching `/^[A-Za-z_][\w-]*$/` is used as-is and not touched. A generated map looks like:
+
+```ts
+export const svgMap = {
+	"arrow": { width: 24, height: 24, id: "icon" },
+	"logo": { width: 64, height: 64, id: "logo" },
+};
+```
+
+Without `--direct` the output and behaviour are exactly as before, and no svg file is ever opened for writing.
+
+A file is left alone and without an `id` — it stays on the definitions block — when it cannot be referenced directly safely: anything using `url(#…)` in an attribute or style (gradients, patterns, masks, clip paths, filters fail in WebKit), a `<style>` element, SMIL animation (`animate`, `animateTransform`, `animateMotion`, `set`, `discard`, `mpath`), a `<script>`, a `<foreignObject>`, an `<image>`, an `href`/`xlink:href` that doesn't start with `#`, a doctype with an internal subset, a root id that isn't a usable id or is also used by another element, or a file that isn't valid UTF-8. It must also be well-formed XML with a plain `xmlns="http://www.w3.org/2000/svg"` on the root — the browser parses a directly referenced file as XML, so a missing `xmlns`, an undeclared namespace prefix, a stray `&` or an unclosed tag makes it render blank. Matching works on parsed tags and attributes, so text inside comments or CDATA is ignored, while prefixed element and attribute names (`svg:style`, `xlink:href`) count.
+
+The run computes everything before writing: if any file has an error, neither the map nor any svg is written. Surviving svg files are written atomically, keeping their mode, following symlinks to their target and writing a target reached through two links once; the map is written after them. `--direct --check` writes nothing and fails when the map is stale or a file still needs its `id`.
+
+With `--direct`, the CLI summarises what it did and why each remaining file was left out:
+
+```
+react-svg: 3 svg(s) referenced directly, 2 file(s) given an id
+react-svg: logo.svg: uses url(#…), which Safari doesn't resolve; stays on the definitions block
+```
+
+A second run changes nothing: the ids inserted on the first run are already there.
+
 ## Why?
 
 ✨ SVGs are awesome ✨. However using them in React can be a crappy experience without the right tools. Changing every `fill-rule` to `fillRule` is not that fun. And at the same time this adds bundle size and increases the initial document when using SSG or SSG. But sometimes you do need that flexibility for animations. The goal with this library is to load SVGs in the most performant way and giving the flexibility to switch without having to refactor a lot. To keep the API minimal the functionality is also limited, for full control options like [react-svg](https://www.npmjs.com/package/react-svg) might be a better fit.
@@ -392,6 +422,8 @@ The browser then loads the file itself, so:
 - one request per file, and only for files a page actually renders, as with the definitions block;
 - the `<use>` can point at the file with no provider above it, and never falls back to an inline render;
 - inherited styling still reaches the file's parts: `currentColor`, CSS variables, inherited `fill`, the root's presentation attributes, width/height and the viewBox origin all work.
+
+`npx @obelism/react-svg generate <folder> --out <file> --direct` adds the `id` to every entry that is safe to reference this way, and to the files that lack one; see [Generating the svg map](#generating-the-svg-map).
 
 What it does not do, measured in Chrome 161, Firefox 162 and WebKit 27.2:
 

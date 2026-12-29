@@ -22,6 +22,11 @@ describe("generateSvgMap", () => {
 				["arrow-back", { width: 24, height: 24 }],
 			],
 			source: expect.stringContaining('"arrow-back"'),
+			direct: {
+				referenced: 0,
+				rewrites: new Map(),
+				declined: [],
+			},
 		})
 	})
 

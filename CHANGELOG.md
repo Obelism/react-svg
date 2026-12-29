@@ -4,6 +4,17 @@
 
 ### Added
 
+- **`react-svg generate --direct`** opts entries into [direct
+  references](./README.md#direct-references): it adds `id` to every entry whose
+  file is safe to reference straight away, and **edits your svg files** to insert
+  ` id="icon"` after `<svg` where the root has none (nothing else in the file
+  changes). Files that can't be referenced directly — `url(#…)`, `<style>`,
+  SMIL, `<script>`, `<foreignObject>`, `<image>`, external `href`, a doctype
+  subset, invalid UTF-8, or anything that isn't well-formed XML with a plain
+  `xmlns` on the root — are left untouched and get no `id`. It prints a
+  summary with the reason for each file left out, is idempotent, and with
+  `--check` fails when the map is stale or a file still needs its id. Without
+  the flag nothing changes.
 - **A `type="link"` svg can point straight at its file.** Give an svg entry an
   `id` — the id that is on its file's root `<svg>` — and the `<use>` is
   `<use href="/icons/arrow.svg#icon">` instead of a definition id in the

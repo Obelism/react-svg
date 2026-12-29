@@ -2,6 +2,7 @@ import { readdir, readFile, realpath, stat } from "node:fs/promises"
 import { join, relative, resolve, sep } from "node:path"
 
 import { parseDimensions } from "./parseDimensions"
+import { planDirectSvg } from "./planDirectSvg"
 import { renderSvgMapModule, type SvgMapEntry } from "./renderModule"
 
 export class CliError extends Error {
@@ -16,8 +17,27 @@ export type SvgFile = {
 	path: string
 	key: string
 	source?: string
+	bytes?: Buffer
 	error?: string
 }
+
+export type DirectSummary = {
+	/** Files referenced directly. */
+	referenced: number
+	/** Path → its new content, for files given an id. */
+	rewrites: Map<string, string>
+	/** Path and reason for every file left on the definitions block. */
+	declined: [path: string, reason: string][]
+}
+
+export type Generation =
+	| {
+			ok: true
+			entries: SvgMapEntry[]
+			source: string
+			direct: DirectSummary
+	  }
+	| { ok: false; errors: string[] }
 
 const URL_BREAKING = /[#?%\\]/
 
@@ -66,6 +86,38 @@ const findSvgFiles = async (root: string): Promise<string[]> => {
 	return files
 }
 
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+
+const readSvg = async (
+	path: string,
+	key: string,
+	file: string,
+): Promise<SvgFile> => {
+	try {
+		const bytes = await readFile(file)
+		return { path, key, bytes, source: bytes.toString("utf8") }
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code
+		return {
+			path,
+			key,
+			error:
+				code === "ENOENT"
+					? "dangling symlink"
+					: `cannot read file: ${code ?? (error as Error).message}`,
+		}
+	}
+}
+
+/** Decodes the file's bytes when they are valid UTF-8, or null. */
+const decodeUtf8 = (bytes: Buffer): string | null => {
+	try {
+		return UTF8.decode(bytes)
+	} catch {
+		return null
+	}
+}
+
 export const readSvgFiles = async (folder: string): Promise<SvgFile[]> => {
 	const root = resolve(folder)
 
@@ -77,41 +129,28 @@ export const readSvgFiles = async (folder: string): Promise<SvgFile[]> => {
 	const files = await findSvgFiles(root)
 	if (files.length === 0) throw new CliError(`no .svg files found in ${folder}`)
 
-	const svgFiles = await Promise.all(
+	return Promise.all(
 		files.map(async (file): Promise<SvgFile> => {
 			const path = relative(root, file).split(sep).join("/")
 			const key = path.slice(0, -".svg".length)
 			const problem = keyProblem(key)
 			if (problem) return { path, key, error: problem }
-
-			try {
-				return { path, key, source: await readFile(file, "utf8") }
-			} catch (error) {
-				const code = (error as NodeJS.ErrnoException).code
-				return {
-					path,
-					key,
-					error:
-						code === "ENOENT"
-							? "dangling symlink"
-							: `cannot read file: ${code ?? (error as Error).message}`,
-				}
-			}
+			return readSvg(path, key, file)
 		}),
 	)
-
-	return svgFiles
 }
 
-export type Generation =
-	| { ok: true; entries: SvgMapEntry[]; source: string }
-	| { ok: false; errors: string[] }
-
-export const generateSvgMap = (files: SvgFile[]): Generation => {
+export const generateSvgMap = (
+	files: SvgFile[],
+	options: { direct?: boolean } = {},
+): Generation => {
 	const entries: SvgMapEntry[] = []
 	const errors: string[] = []
+	const rewrites = new Map<string, string>()
+	const declined: [path: string, reason: string][] = []
+	let referenced = 0
 
-	for (const { path, key, source, error } of files) {
+	for (const { path, key, source, bytes, error } of files) {
 		if (error) {
 			errors.push(`${path}: ${error}`)
 			continue
@@ -121,10 +160,35 @@ export const generateSvgMap = (files: SvgFile[]): Generation => {
 			errors.push(`${path}: ${result.error}`)
 			continue
 		}
-		entries.push([key, result.dimensions])
+
+		if (!options.direct) {
+			entries.push([key, result.dimensions])
+			continue
+		}
+
+		const decoded = bytes ? decodeUtf8(bytes) : (source ?? "")
+		const plan =
+			decoded === null
+				? ({ ok: false, reason: "is not valid UTF-8" } as const)
+				: planDirectSvg(decoded)
+
+		if (!plan.ok) {
+			declined.push([path, plan.reason])
+			entries.push([key, result.dimensions])
+			continue
+		}
+
+		referenced++
+		if (plan.rewritten !== null) rewrites.set(path, plan.rewritten)
+		entries.push([key, { ...result.dimensions, id: plan.id }])
 	}
 
 	if (errors.length > 0) return { ok: false, errors }
 
-	return { ok: true, entries, source: renderSvgMapModule(entries) }
+	return {
+		ok: true,
+		entries,
+		source: renderSvgMapModule(entries),
+		direct: { referenced, rewrites, declined },
+	}
 }
