@@ -16,7 +16,7 @@
 		"workerd": true
 	},
 	"dependencies": {
-		"@obelism/react-svg": "file:..",
+		"@obelism/react-svg": "3.2.0",
 		"@obelism/stet": "0.2.0",
 		"react": "~19.3.1",
 		"react-dom": "~19.3.1",
