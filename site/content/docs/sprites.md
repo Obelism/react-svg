@@ -52,7 +52,9 @@ Keep these on their own:
 
 Quote the flag if your shell treats `*` as special.
 
-Commit the sprites with the map. Pass the same `--set` flags with `--check`, which fails when a sprite is missing or out of date.
+Two names cannot differ only in upper and lower case.
+
+Commit the sprites with the map. Pass the same `--set` flags on every run, also with `--check`, which fails when a sprite is missing or out of date.
 
 ## Limits
 

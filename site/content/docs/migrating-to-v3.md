@@ -53,3 +53,7 @@ A renderer is a component, so it has to be client code. Give it its own `"use cl
 > `SvgConfig` still exists, with a new meaning: the whole config. Check every place you use it.
 
 `SvgProviderProps` takes one type parameter instead of two. `SvgElementArgs`, `SvgGroup` and `SvgGroupProps` are no longer exported.
+
+## 6. Remove swr
+
+The library no longer uses `swr`. Uninstall it if nothing else in your app needs it.

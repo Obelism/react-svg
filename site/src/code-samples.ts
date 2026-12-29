@@ -1,5 +1,5 @@
 import type { Plugin } from "vite"
-import { highlighter, THEME } from "./highlight.ts"
+import { createHighlighter, THEME } from "./highlight.ts"
 
 const SAMPLES = {
 	config: `import setupReactSvg from '@obelism/react-svg'
@@ -30,7 +30,7 @@ export function codeSamples(): Plugin {
 			if (id !== `\0${ID}`) {
 				return
 			}
-			const shiki = await highlighter()
+			const shiki = await createHighlighter()
 			const html = Object.entries(SAMPLES).map(([name, code]) => [
 				name,
 				shiki.codeToHtml(code, { lang: "tsx", theme: THEME.name }),

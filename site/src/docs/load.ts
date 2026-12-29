@@ -20,7 +20,8 @@ export function parseDoc(slug: string, source: string): DocSource {
 	const fields = new Map(
 		match[1].split("\n").map((line): [string, string] => {
 			const at = line.indexOf(":")
-			return [line.slice(0, at).trim(), line.slice(at + 1).trim()]
+			const value = line.slice(at + 1).trim()
+			return [line.slice(0, at).trim(), value.replace(/^"(.*)"$/, "$1")]
 		}),
 	)
 	const [title, seoTitle, description, order] = KEYS.map((key) => {

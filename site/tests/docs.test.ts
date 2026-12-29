@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest"
 import { loadDocs, parseDoc } from "../src/docs/load.ts"
 import { renderMarkdown } from "../src/docs/markdown.ts"
 import { slugify } from "../src/docs/slugify.ts"
-import { highlighter } from "../src/highlight.ts"
+import { createHighlighter } from "../src/highlight.ts"
+import { docPath } from "../src/site.ts"
 
-const shiki = await highlighter()
+const shiki = await createHighlighter()
 const docs = await loadDocs(
 	fileURLToPath(new URL("../content/docs", import.meta.url)),
 )
@@ -17,17 +18,17 @@ const pages = docs.map((doc) => ({
 const source = (fields: string): string => `---\n${fields}\n---\n\nText.\n`
 
 describe("frontmatter", () => {
-	it("reads the fields, colons included", () => {
+	it("reads the fields, colons and quotes included", () => {
 		expect(
 			parseDoc(
 				"a",
-				source("title: A\nseoTitle: A: b\ndescription: C\norder: 2"),
+				source('title: A\nseoTitle: A: b\ndescription: "C: d"\norder: 2'),
 			),
 		).toEqual({
 			slug: "a",
 			title: "A",
 			seoTitle: "A: b",
-			description: "C",
+			description: "C: d",
 			order: 2,
 			body: "Text.",
 		})
@@ -63,7 +64,7 @@ describe("headings", () => {
 describe("internal links", () => {
 	const ids = new Map(
 		pages.map((page) => [
-			`/docs/${page.slug}`,
+			docPath(page.slug),
 			new Set([...page.html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)),
 		]),
 	)
@@ -72,7 +73,7 @@ describe("internal links", () => {
 		const links = [...page.html.matchAll(/href="([/#][^"]*)"/g)]
 		for (const [, href] of links) {
 			const [path, anchor] = href.split("#")
-			const target = ids.get(path || `/docs/${page.slug}`)
+			const target = ids.get(path || docPath(page.slug))
 			expect(target, href).toBeDefined()
 			if (anchor) {
 				expect(target?.has(anchor), href).toBe(true)

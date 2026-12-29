@@ -1,5 +1,5 @@
 import type { Plugin } from "vite"
-import { highlighter } from "../highlight.ts"
+import { createHighlighter } from "../highlight.ts"
 import { loadDocs } from "./load.ts"
 import { renderMarkdown } from "./markdown.ts"
 
@@ -18,7 +18,7 @@ export function docs(): Plugin {
 			if (id !== `\0${ID}`) {
 				return
 			}
-			const shiki = await highlighter()
+			const shiki = await createHighlighter()
 			const pages = (await loadDocs(folder)).map((doc) => {
 				this.addWatchFile(`${folder}/${doc.slug}.md`)
 				return { ...doc, ...renderMarkdown(doc.body, shiki) }

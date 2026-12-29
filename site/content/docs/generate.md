@@ -43,7 +43,7 @@ Anything else is an error, such as only a `width`, or a size in `em`. The comman
 | `--set <name>=<key>[,<key>…]` | Puts SVGs in one [sprite set](/docs/sprites). Can be repeated. |
 | `--help` | Shows the usage. |
 
-The command does not overwrite a file that it did not generate.
+The command does not overwrite a file that it did not generate. It fails on file names with `#`, `?`, `%` or `\`.
 
 ## Add scripts
 
@@ -66,7 +66,7 @@ Run the check in your pipeline. It fails when someone changed an SVG and did not
 npm run svg-map:check
 ```
 
-Pass the same `--direct` and `--set` options to both scripts. With `--direct`, the check also fails when a file still needs its `id`.
+If you use `--direct` or `--set`, put the same options in both scripts. Without them, the next run removes the ids and sprites from the map. With `--direct`, the check also fails when a file still needs its `id`.
 
 ## Add alt text
 
@@ -86,4 +86,4 @@ export const { Svg, SvgProvider, config } = setupReactSvg({
 })
 ```
 
-The same works for any other field, such as `path` for a file that lives elsewhere.
+The same works for any other field, such as `path` for a file that lives elsewhere. If the generated entry has an `id` or a `sprite`, leave those out when you set `path`: write the entry with only its `path`, `width` and `height`.

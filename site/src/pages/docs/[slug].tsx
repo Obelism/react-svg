@@ -6,7 +6,7 @@ import styles from "../../components/docs.module.css"
 import { Footer } from "../../components/footer.tsx"
 import { Mark } from "../../components/mark.tsx"
 import { Meta } from "../../components/meta.tsx"
-import { GITHUB, NAME, ORIGIN } from "../../site.ts"
+import { DOCS, docPath, GITHUB, NAME, ORIGIN } from "../../site.ts"
 import { docData } from "../../structured-data.ts"
 
 function DocsList({ current }: { current: string }): ReactNode {
@@ -15,7 +15,7 @@ function DocsList({ current }: { current: string }): ReactNode {
 			{docs.map((doc) => (
 				<li key={doc.slug}>
 					<a
-						href={`/docs/${doc.slug}`}
+						href={docPath(doc.slug)}
 						aria-current={doc.slug === current ? "page" : undefined}
 					>
 						{doc.title}
@@ -36,7 +36,7 @@ export default function DocPage({
 	}
 	const previous = docs[at - 1]
 	const next = docs[at + 1]
-	const path = `/docs/${slug}`
+	const path = docPath(slug)
 	return (
 		<div className="shell">
 			<Meta
@@ -66,7 +66,7 @@ export default function DocPage({
 					{NAME}
 				</a>
 				<nav aria-label="Main">
-					<a href="/docs/getting-started" aria-current="true">
+					<a href={DOCS} aria-current="true">
 						Docs
 					</a>
 					<a href={GITHUB}>GitHub</a>
@@ -98,13 +98,13 @@ export default function DocPage({
 						/>
 						<nav className={styles.pager} aria-label="Previous and next">
 							{previous && (
-								<a href={`/docs/${previous.slug}`} rel="prev">
+								<a href={docPath(previous.slug)} rel="prev">
 									<span>Previous</span>
 									{previous.title}
 								</a>
 							)}
 							{next && (
-								<a href={`/docs/${next.slug}`} rel="next">
+								<a href={docPath(next.slug)} rel="next">
 									<span>Next</span>
 									{next.title}
 								</a>

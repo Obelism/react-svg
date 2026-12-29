@@ -91,6 +91,8 @@ export default function RootLayout({
 
 `crossOrigin` is needed, also for your own domain. Without it the browser fetches the file twice.
 
+With React 17 or 18, render the tag yourself: `<link rel="preload" as="fetch" crossOrigin="anonymous" href={getSvgUrl("bag")} />`.
+
 Preload only a few icons. Skip the ones that are [direct references](/docs/direct-references): they are in the server's HTML and the browser loads them itself.
 
 > [!WARNING]

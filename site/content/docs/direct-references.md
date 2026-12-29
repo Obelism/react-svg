@@ -19,7 +19,7 @@ There is no definitions block entry and no fetch by the library. Colours still c
 npx @obelism/react-svg generate public/svgs --out src/svg-map.ts --direct
 ```
 
-This adds an `id` to each entry whose file is safe to use this way.
+This adds an `id` to each entry whose file is safe to use this way. Keep `--direct` on every later run, `--check` included, or the ids are removed again.
 
 > [!WARNING]
 > It also edits your SVG files. A file without an id on its `<svg>` element gets one, such as `id="icon"`. Nothing else in the file changes.
@@ -65,7 +65,7 @@ In every browser:
 
 ## When the library falls back
 
-The definitions block is used instead when:
+The SVG loads as a normal `link` instead when:
 
 - you pass `onLoad`, because Firefox reports no load for a `<use>` of a file
 - the URL is absolute or starts with `//`

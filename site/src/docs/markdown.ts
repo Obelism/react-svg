@@ -1,4 +1,4 @@
-import { Marked, type Tokens } from "marked"
+import { Marked, Renderer, type Tokens } from "marked"
 import type { HighlighterCore } from "shiki/core"
 import { THEME } from "../highlight.ts"
 import { slugify, uniqueIds } from "./slugify.ts"
@@ -59,6 +59,12 @@ export function renderMarkdown(body: string, shiki: HighlighterCore): Rendered {
 				const inner = `${text && `<p>${text}</p>\n`}${this.parser.parse(rest)}`
 				return `<div class="note" data-kind="${kind}" role="note"><p class="note-label"><svg viewBox="0 0 24 24" aria-hidden="true">${mark}</svg>${label}</p>${inner}</div>\n`
 			},
+			// Wide tables scroll on their own, by keyboard too
+			table(token: Tokens.Table): string {
+				const name = headings.at(-1)?.text.replaceAll('"', "&quot;")
+				const label = name ? `Table: ${name}` : "Table"
+				return `<div class="table" role="region" aria-label="${label}" tabindex="0">${Renderer.prototype.table.call(this, token)}</div>\n`
+			},
 			heading({ tokens, depth }: Tokens.Heading): string {
 				const inner = this.parser.parseInline(tokens)
 				const text = inner.replace(/<[^>]+>/g, "")
@@ -74,10 +80,6 @@ export function renderMarkdown(body: string, shiki: HighlighterCore): Rendered {
 			},
 		},
 	})
-	// Wide tables scroll on their own, by keyboard too
-	const html = marked
-		.parse(body, { async: false })
-		.replaceAll("<table>", '<div class="table" tabindex="0"><table>')
-		.replaceAll("</table>", "</table></div>")
+	const html = marked.parse(body, { async: false })
 	return { html, headings }
 }

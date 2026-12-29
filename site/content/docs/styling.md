@@ -88,7 +88,7 @@ With `link`, a `<use>` shows a copy that your selectors cannot reach. Use `inlin
 <Svg svg="spinner" type="inline" className="spinner" />
 ```
 
-Class names in a `<style>` element inside a file are not scoped. Two files that both use `.a` share it, so give them names of their own.
+With `link` and `inline`, a `<style>` element inside a file applies to your whole page. See [styles in a file](/docs/security#styles-in-a-file).
 
 ## Accessibility
 

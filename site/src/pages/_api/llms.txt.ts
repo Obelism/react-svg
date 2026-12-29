@@ -1,5 +1,13 @@
 import docs from "virtual:docs"
-import { DESCRIPTION, GITHUB, NAME, NPM, ORIGIN, PACKAGE } from "../../site.ts"
+import {
+	DESCRIPTION,
+	docPath,
+	GITHUB,
+	NAME,
+	NPM,
+	ORIGIN,
+	PACKAGE,
+} from "../../site.ts"
 
 export const GET = async (): Promise<Response> =>
 	new Response(`# ${NAME}
@@ -13,7 +21,7 @@ Install: \`npm install ${PACKAGE}\`
 ${docs
 	.map(
 		(doc) =>
-			`- [${doc.title}](${ORIGIN}/docs/${doc.slug}.md): ${doc.description}`,
+			`- [${doc.title}](${ORIGIN}${docPath(doc.slug)}.md): ${doc.description}`,
 	)
 	.join("\n")}
 

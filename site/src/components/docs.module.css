@@ -4,8 +4,6 @@
 	--panel: var(--page);
 	--selected: var(--card);
 	--chip: var(--tile);
-	--on-ink: #f2f0ec;
-	--on-ink-muted: #a09a92;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -409,6 +407,11 @@
 		color: var(--ink);
 	}
 
+	nav a[aria-current] {
+		text-decoration: underline;
+		text-underline-offset: 0.3em;
+	}
+
 	nav a:hover {
 		background: var(--selected);
 	}
@@ -498,7 +501,7 @@
 		display: block;
 		align-self: start;
 		max-height: calc(100vh - 3rem);
-		margin-top: 0.25rem;
+		padding: 0.25rem;
 		overflow-y: auto;
 	}
 

@@ -1,7 +1,7 @@
 ---
 title: Security
 seoTitle: Security of SVG files in React SVG
-description: Only use SVG files you trust, and know how ids and class names behave on one page.
+description: Only use SVG files you trust, and know how ids and styles behave on one page.
 order: 11
 ---
 
@@ -19,12 +19,12 @@ Point `rootFolder` and `path` only at files you control: files in your repositor
 
 ## Ids
 
-Two files may both use `id="a"` for a gradient or a mask. On one page they would collide, so the library renames an id that a file both declares and uses to one scoped to that file, such as `_1x2y3z-a`. Links inside the file are renamed with it.
+Two files may both use `id="a"` for a gradient or a mask. On one page they would collide, so the library renames an id that the same file uses in `url(#a)` or `href="#a"` to one scoped to that file, such as `_1x2y3z-a`. Those uses are renamed with it.
 
-An id that a file declares and never uses keeps its name, so your CSS can still select it with `inline`.
+Any other id keeps its name, so your CSS can still select it with `inline`. That includes an id used only by a `<style>` selector, `aria-labelledby` or an animation's `begin`. Make those unique yourself.
 
 Two configs with an SVG of the same name need their own [namespace](/docs/api#namespace).
 
-## Class names
+## Styles in a file
 
-Class names in a `<style>` element are not scoped. `.a` in one file and `.a` in another are the same class, and the styles of one can change the other. Name classes per file, or use attributes such as `fill` instead of a `<style>` element.
+With `link` and `inline`, a `<style>` element in a file applies to your whole page. A rule for `path` changes every SVG on it, and two files that both use `.a` change each other. Use attributes such as `fill` instead, or class names that are unique to the file.

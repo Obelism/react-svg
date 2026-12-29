@@ -1,11 +1,11 @@
 import docs from "virtual:docs"
-import { ORIGIN } from "../../site.ts"
+import { docPath, ORIGIN } from "../../site.ts"
 
 export const GET = async (): Promise<Response> =>
 	new Response(
 		`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${["/", ...docs.map((doc) => `/docs/${doc.slug}`)]
+${["/", ...docs.map((doc) => docPath(doc.slug))]
 	.map((path) => `<url><loc>${ORIGIN}${path}</loc></url>`)
 	.join("\n")}
 </urlset>

@@ -2,6 +2,12 @@
 
 import { type ReactNode, useEffect, useState } from "react"
 
+function setText(button: Element, text: string): void {
+	const label = button.getAttribute("aria-label") ?? ""
+	button.textContent = text
+	button.setAttribute("aria-label", label.replace(/^\w+/, text))
+}
+
 /** The buttons are in HTML made at build: one listener serves them all. */
 export function CopyButtons(): ReactNode {
 	const [message, setMessage] = useState("")
@@ -9,7 +15,7 @@ export function CopyButtons(): ReactNode {
 		let timer: ReturnType<typeof setTimeout>
 		const reset = (): void => {
 			for (const each of document.querySelectorAll("button[data-copy]")) {
-				each.textContent = "Copy"
+				setText(each, "Copy")
 			}
 			setMessage("")
 		}
@@ -25,7 +31,7 @@ export function CopyButtons(): ReactNode {
 			} catch {
 				result = "Failed"
 			}
-			button.textContent = result
+			setText(button, result)
 			setMessage(result)
 			clearTimeout(timer)
 			timer = setTimeout(reset, 2000)

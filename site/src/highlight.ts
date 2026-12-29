@@ -48,7 +48,7 @@ export const THEME = {
 	],
 }
 
-export const highlighter = (): Promise<HighlighterCore> =>
+export const createHighlighter = (): Promise<HighlighterCore> =>
 	createHighlighterCore({
 		themes: [THEME],
 		langs: [ts, tsx, css, json, sh, diff, xml],

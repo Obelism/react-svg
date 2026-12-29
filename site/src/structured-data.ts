@@ -1,4 +1,13 @@
-import { DESCRIPTION, GITHUB, NAME, NPM, ORIGIN, PACKAGE } from "./site.ts"
+import {
+	DESCRIPTION,
+	DOCS,
+	docPath,
+	GITHUB,
+	NAME,
+	NPM,
+	ORIGIN,
+	PACKAGE,
+} from "./site.ts"
 
 const organization = {
 	"@type": "Organization",
@@ -43,7 +52,7 @@ export const docData = (doc: {
 	title: string
 	description: string
 }): object => {
-	const url = `${ORIGIN}/docs/${doc.slug}`
+	const url = `${ORIGIN}${docPath(doc.slug)}`
 	return {
 		"@context": "https://schema.org",
 		"@graph": [
@@ -64,7 +73,7 @@ export const docData = (doc: {
 				"@type": "BreadcrumbList",
 				itemListElement: [
 					[NAME, `${ORIGIN}/`],
-					["Docs", `${ORIGIN}/docs/getting-started`],
+					["Docs", `${ORIGIN}${DOCS}`],
 					[doc.title, url],
 				].map(([name, item], index) => ({
 					"@type": "ListItem",

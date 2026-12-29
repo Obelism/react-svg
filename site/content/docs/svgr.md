@@ -16,7 +16,7 @@ order: 9
 | Build setup | A command you run, no build plugin | A build plugin, or a command that writes components |
 | Before JavaScript runs | [Direct references](/docs/direct-references) and `external` show | The SVG is in server-rendered HTML |
 | Styling | Colour and CSS variables; all parts with `inline` | Props and CSS on every element |
-| Optimising | Your files stay as they are | SVGO, on by default |
+| Optimising | Your files stay as they are | With SVGO |
 | React Native | No | Yes |
 
 ## When SVGR is better
@@ -70,4 +70,4 @@ Add `<SvgProvider config={config}>` around your app once.
 Take the SVGR loader or plugin out of your build, along with the type declarations for `.svg` imports.
 
 > [!NOTE]
-> SVGR runs SVGO by default. If you relied on that, optimise the files once before you generate the map.
+> SVGR's command and webpack loader run SVGO by default; `vite-plugin-svgr` does not. If you relied on it, optimise the files once before you generate the map.
