@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
-import { useState } from "react"
+import { StrictMode, useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import setupReactSvg, {
@@ -716,6 +716,65 @@ describe("onLoad", () => {
 		await waitFor(() => {
 			expect(onLoad).toHaveBeenCalledTimes(2)
 		})
+	})
+
+	it("fires again for an inline render that returns to a loaded svg after a pending one", async () => {
+		const { Svg, SvgProvider, config } = setupReactSvg({
+			namespace: "ns-inline-return",
+			rootFolder: "/inline-return",
+			svgMap: {
+				first: { width: 1, height: 1 },
+				second: { width: 1, height: 1 },
+			},
+		})
+		const fetcher = vi.fn(async (url: string) => {
+			if (url.includes("second")) return new Promise<Response>(() => {})
+			return new Response("<path/>")
+		})
+		vi.stubGlobal("fetch", fetcher)
+		const onLoad = vi.fn()
+
+		const tree = (svg: "first" | "second") => (
+			<SvgProvider config={config}>
+				<Svg type="inline" svg={svg} onLoad={onLoad} />
+			</SvgProvider>
+		)
+
+		const { rerender } = render(tree("first"))
+		await waitFor(() => {
+			expect(onLoad).toHaveBeenCalledTimes(1)
+		})
+
+		rerender(tree("second"))
+		rerender(tree("first"))
+
+		await waitFor(() => {
+			expect(onLoad).toHaveBeenCalledTimes(2)
+		})
+	})
+
+	it("fires once for an inline render under StrictMode", async () => {
+		const { Svg, SvgProvider, config } = setupReactSvg({
+			namespace: "ns-inline-strict",
+			rootFolder: "/inline-strict",
+			svgMap: { icon: { width: 1, height: 1 } },
+		})
+		vi.stubGlobal("fetch", async () => new Response("<path/>"))
+		const onLoad = vi.fn()
+
+		const { container } = render(
+			<StrictMode>
+				<SvgProvider config={config}>
+					<Svg type="inline" svg="icon" onLoad={onLoad} />
+				</SvgProvider>
+			</StrictMode>,
+		)
+		await waitFor(() => {
+			expect(container.querySelector("svg > g path")).not.toBeNull()
+		})
+		await new Promise((resolve) => setTimeout(resolve, 20))
+
+		expect(onLoad).toHaveBeenCalledTimes(1)
 	})
 
 	it("fires for a link render once the definitions block is populated", async () => {
