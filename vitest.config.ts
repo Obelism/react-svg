@@ -6,7 +6,7 @@ export default defineConfig({
 	plugins: [react()],
 	test: {
 		environment: "jsdom",
-		exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/**"],
+		exclude: ["**/node_modules/**", "**/dist/**", "**/.claude/**", "site/**"],
 		typecheck: {
 			enabled: true,
 			include: ["tests/**/*.test-d.tsx"],

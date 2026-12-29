@@ -1,0 +1,91 @@
+.closing {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 1.75rem;
+	padding: 3.5rem 1.5rem 3rem;
+}
+
+.lockup {
+	display: flex;
+	align-items: center;
+	gap: 1.125rem;
+}
+
+.badge {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 3.5rem;
+	height: 3.5rem;
+	border-radius: var(--radius-card);
+	background: var(--panel-ink);
+}
+
+.footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0 1rem;
+	margin-inline: 1.5rem;
+	padding: 1.25rem 0 1.25rem;
+	border-top: 1px solid var(--hairline);
+
+	a {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.75rem;
+		min-height: 2.75rem;
+		color: var(--ink-soft);
+		font-size: 0.875rem;
+		line-height: 1.25rem;
+		text-decoration: none;
+	}
+
+	nav {
+		display: flex;
+	}
+
+	nav a {
+		padding-inline: 0.25rem;
+	}
+
+	nav a:hover {
+		color: var(--ink);
+		text-decoration: underline;
+	}
+
+	img {
+		display: block;
+	}
+}
+
+@media (min-width: 48rem) {
+	.closing {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		padding: 4.5rem 4rem 4rem;
+	}
+
+	.lockup {
+		gap: 1.5rem;
+	}
+
+	.badge {
+		width: 4.5rem;
+		height: 4.5rem;
+	}
+
+	.footer {
+		margin-inline: 4rem;
+		margin-bottom: 1.25rem;
+
+		nav {
+			gap: 0.5rem;
+		}
+	}
+}

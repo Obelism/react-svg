@@ -1,0 +1,12 @@
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*.woff2
+  Cache-Control: public, max-age=604800
+
+/RSC/*
+  X-Robots-Tag: noindex
+
+# The same build on workers.dev is a preview, not the site
+https://:worker.:account.workers.dev/*
+  X-Robots-Tag: noindex

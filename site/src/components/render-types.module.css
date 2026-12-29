@@ -1,0 +1,192 @@
+.types {
+	display: flex;
+	flex-direction: column;
+	gap: 2.25rem;
+}
+
+.legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1.125rem;
+	margin: 0;
+	padding: 0 0 1.25rem;
+	list-style: none;
+	color: var(--ink-soft);
+	font-size: 0.8125rem;
+	line-height: 1.1875rem;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+
+	span {
+		width: 0.75rem;
+		height: 0.75rem;
+		border-radius: 4px;
+	}
+
+	.markupKey {
+		background: var(--ink);
+	}
+
+	.pointsKey {
+		border: 1px solid var(--ink-muted);
+		background: var(--card);
+	}
+
+	.imageKey {
+		border: 1.5px dashed var(--ink-muted);
+	}
+}
+
+.row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.875rem;
+	padding-block: 1.625rem;
+	border-top: 1px solid var(--border-soft);
+
+	p {
+		color: var(--ink-soft);
+		font-size: 0.9375rem;
+		line-height: 1.5rem;
+	}
+}
+
+.name {
+	display: flex;
+	flex-direction: column;
+
+	code {
+		font-size: 0.9375rem;
+		font-weight: 500;
+		line-height: 1.4375rem;
+	}
+
+	span {
+		color: var(--ink-muted);
+		font-size: 0.8125rem;
+		line-height: 1.1875rem;
+	}
+}
+
+.places {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.slot {
+	display: flex;
+	align-items: center;
+	flex: 0 1.45 0;
+}
+
+.slot:empty {
+	margin-right: -0.5rem;
+}
+
+.link .slot {
+	flex-basis: 3.25rem;
+
+	.markup {
+		flex: 0 1 2.25rem;
+	}
+}
+
+.markup,
+.place {
+	display: grid;
+	flex: 0 1 2.25rem;
+	place-items: center;
+	min-width: 0;
+	max-width: 2.25rem;
+	aspect-ratio: 1;
+	border-radius: 10px;
+
+	svg,
+	img {
+		width: 60%;
+		height: auto;
+	}
+}
+
+.slot .markup {
+	width: 2.25rem;
+	background: var(--ink);
+	color: var(--page);
+}
+
+.link .place {
+	background: var(--card);
+}
+
+.inline .place {
+	background: var(--ink);
+	color: var(--page);
+}
+
+.external .place {
+	border: 1.5px dashed var(--ink-muted);
+}
+
+/* An image can't take the text colour */
+@media (prefers-color-scheme: dark) {
+	.external img {
+		filter: invert(1);
+	}
+}
+
+@media (min-width: 48rem) {
+	.row {
+		display: grid;
+		grid-template-columns: 11.875rem minmax(0, 1fr);
+		align-items: center;
+		gap: 1.125rem 0;
+
+		p {
+			grid-column: 2;
+		}
+	}
+
+	.places {
+		gap: 0.625rem;
+	}
+
+	.slot,
+	.link .slot {
+		flex: 0 1 4.625rem;
+	}
+
+	.slot:empty {
+		margin: 0;
+	}
+
+	.markup,
+	.place,
+	.slot .markup {
+		flex-basis: 2.75rem;
+		max-width: 2.75rem;
+	}
+
+	.slot .markup {
+		width: 2.75rem;
+	}
+
+	.markup,
+	.place {
+		svg,
+		img {
+			width: 1.34rem;
+		}
+	}
+}
+
+@media (min-width: 75rem) {
+	.types {
+		display: grid;
+		grid-template-columns: 22.25rem minmax(0, 1fr);
+		gap: 4rem;
+	}
+}
