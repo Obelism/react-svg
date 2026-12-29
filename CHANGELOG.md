@@ -15,6 +15,11 @@
 
 ### Changed
 
+- **A `type="link"` svg rendered with only a `config` prop shows its svg.** With
+  no provider, or one whose namespace differs or whose svg map lacks the key,
+  it used to render an empty `<svg>`; it now falls back to an inline render,
+  which is what the provider-less escape hatch promised. Same-config providers
+  are unaffected.
 - **A 200 that is an HTML document is never injected as svg markup.** An SPA
   fallback or login page served for a missing svg file used to be inserted into
   the definitions block or the inline svg. A body that starts with a doctype or

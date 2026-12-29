@@ -247,6 +247,96 @@ describe("Svg / SvgProvider as plain components", () => {
 		cleanup()
 	})
 
+	describe("a link svg with the config prop", () => {
+		beforeEach(() => {
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async () => ({ ok: true, text: async () => "<path/>" })),
+			)
+		})
+
+		afterEach(() => {
+			vi.unstubAllGlobals()
+			cleanup()
+		})
+
+		let run = 0
+		const makeConfig = (namespace?: string) =>
+			createSvgConfig({
+				svgMap: SVG_MAP,
+				rootFolder: `/direct/${++run}`,
+				namespace,
+			})
+
+		it("renders inline, not as an empty link, without a provider", async () => {
+			const config = makeConfig()
+
+			const { container } = render(<Svg svg="icon" config={config} />)
+
+			await waitFor(() => {
+				expect(container.querySelector("svg > g path")).not.toBeNull()
+			})
+			expect(container.querySelector("use")).toBeNull()
+		})
+
+		it("stays a link when the provider has the same config", async () => {
+			const config = makeConfig("same")
+
+			const { container } = render(
+				<SvgProvider config={config}>
+					<Svg svg="icon" config={config} />
+				</SvgProvider>,
+			)
+
+			await waitFor(() => {
+				expect(container.querySelector("defs > g path")).not.toBeNull()
+			})
+			expect(container.querySelector("use")?.getAttribute("href")).toBe(
+				"#same-icon",
+			)
+		})
+
+		it("renders inline when the provider has another namespace", async () => {
+			const config = makeConfig("mine")
+			const other = makeConfig("theirs")
+
+			const { container } = render(
+				<SvgProvider config={other}>
+					<Svg svg="icon" config={config} />
+				</SvgProvider>,
+			)
+
+			await waitFor(() => {
+				expect(container.querySelector("svg > g path")).not.toBeNull()
+			})
+			expect(container.querySelector("use")).toBeNull()
+		})
+
+		it("renders inline when the provider's svg map lacks the key", async () => {
+			const config = createSvgConfig({
+				svgMap: { icon: { width: 1, height: 1 } },
+				rootFolder: "/direct/mine",
+				namespace: "mine",
+			})
+			const other = createSvgConfig({
+				svgMap: { other: { width: 1, height: 1 } },
+				rootFolder: "/direct/theirs",
+				namespace: "mine",
+			})
+
+			const { container } = render(
+				<SvgProvider config={other}>
+					<Svg svg="icon" config={config} />
+				</SvgProvider>,
+			)
+
+			await waitFor(() => {
+				expect(container.querySelector("svg > g path")).not.toBeNull()
+			})
+			expect(container.querySelector("use")).toBeNull()
+		})
+	})
+
 	it("throws a helpful error without a config", () => {
 		expect(() => render(<Svg type="inline" svg="icon" />)).toThrow(
 			/No svg config found/,

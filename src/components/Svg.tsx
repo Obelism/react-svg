@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { memo } from "react"
+import { memo, useContext } from "react"
 
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
 import { SvgConfigContext, useSvgConfig } from "../config/SvgConfigContext"
@@ -79,6 +79,7 @@ const SvgComponent = memo(
 		config,
 		...rest
 	}: SvgComponentProps) => {
+		const contextConfig = useContext(SvgConfigContext)
 		const resolvedConfig = useSvgConfig(config)
 		const { svgMap, svgRenderers } = resolvedConfig
 		const key = String(svg)
@@ -97,8 +98,19 @@ const SvgComponent = memo(
 		// knows how a key becomes a url.
 		const url = resolveSvgUrl(resolvedConfig, key)
 
-		const Renderer =
-			BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
+		// A link render needs a definitions block from a provider that holds this
+		// exact svg. With only the `config` prop there is none, and the render
+		// would stay empty, so it falls back to inline. See docs/adr/0002.
+		const linkWithoutDefinitions =
+			type === "link" &&
+			!!config &&
+			(!contextConfig ||
+				contextConfig.namespace !== resolvedConfig.namespace ||
+				!Object.hasOwn(contextConfig.svgMap, key))
+
+		const Renderer = linkWithoutDefinitions
+			? InlineSvg
+			: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
 
 		if (!Renderer) {
 			if (process.env.NODE_ENV !== "production") {

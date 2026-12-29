@@ -20,3 +20,8 @@ single SVG can render with no provider, and tests and stories need no wrapper.
   empty map that failed only at runtime.
 - Consumers who want to build a config by hand still can — `createSvgConfig` is
   exported and pure.
+- A `config` prop with `type="link"` (the default) has no definitions block to
+  point at. It falls back to an inline render when there is no surrounding
+  provider, when that provider's namespace differs, or when its svg map lacks
+  the key — instead of rendering an empty `<svg>`. Without a `config` prop the
+  provider is still required.
