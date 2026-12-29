@@ -18,7 +18,7 @@ entry, a relative url and no `onLoad` uses an internal `DirectSvg` adapter
 instead of `LinkedSvg`: a `BaseSvg` around a `<use>` whose href is the file url
 followed by `#` and the id, nothing else. It needs no provider, so it takes
 precedence over the no-provider inline fallback. The decision lives in one pure
-helper (`src/_shared/canReferenceDirectly.ts`), which also declines a url that
+helper (`src/_shared/getDirectHref.ts`), which also declines a url that
 already has a fragment, one that trims or normalises to an absolute url
 including `//`, `\\` and `/\`, or one a browser would resolve cross-origin.
 Inline, external and consumer renderers ignore `id`; the entry's `id` never

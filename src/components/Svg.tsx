@@ -3,7 +3,7 @@
 import type React from "react"
 import { memo, useContext } from "react"
 
-import { canReferenceDirectly } from "../_shared/canReferenceDirectly"
+import { getDirectHref } from "../_shared/getDirectHref"
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
 import {
 	contextDefinesSvg,
@@ -38,12 +38,14 @@ const BUILT_IN_RENDERERS: Record<string, SvgRenderer<SvgMap>> = {
 const pickRenderer = (
 	type: string,
 	entry: SvgEntry,
+	key: string,
 	url: string,
+	rootFolder: string | undefined,
 	onLoad: (() => void) | undefined,
 	useInlineFallback: boolean,
 	svgRenderers: Record<string, SvgRenderer<SvgMap>> | undefined,
 ): SvgRenderer<SvgMap> | undefined => {
-	if (type === "link" && canReferenceDirectly(entry, url, onLoad)) {
+	if (type === "link" && getDirectHref(entry, key, url, rootFolder, onLoad)) {
 		return DirectSvg
 	}
 	if (type === "link" && useInlineFallback) return InlineSvg
@@ -103,7 +105,7 @@ const SvgComponent = memo(
 	}: SvgComponentProps) => {
 		const contextConfig = useContext(SvgConfigContext)
 		const resolvedConfig = useSvgConfig(config)
-		const { svgMap, svgRenderers } = resolvedConfig
+		const { svgMap, rootFolder, svgRenderers } = resolvedConfig
 		const key = String(svg)
 		const entry = svgMap[key]
 
@@ -128,7 +130,9 @@ const SvgComponent = memo(
 		const Renderer = pickRenderer(
 			String(type),
 			entry,
+			key,
 			url,
+			rootFolder,
 			onLoad,
 			useInlineFallback,
 			svgRenderers,

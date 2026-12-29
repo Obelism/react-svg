@@ -17,6 +17,12 @@ export type SvgEntry = {
 	 * point straight at the file. See docs/adr/0006.
 	 */
 	id?: string
+	/**
+	 * The file in `rootFolder` holding this svg among others, extension and
+	 * optional query included. A `link` render points at it, with the svg's key
+	 * as fragment. See docs/adr/0007.
+	 */
+	sprite?: string
 }
 
 /** The declared set of svgs an application can render, keyed by name. */
