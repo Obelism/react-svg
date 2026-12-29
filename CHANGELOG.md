@@ -15,6 +15,11 @@
 
 ### Changed
 
+- **An `onLoad` that sets state no longer loops.** The link and external
+  renders re-fired `onLoad` on every render when the callback changed identity,
+  and an external render could fire it twice, once from `complete` and once
+  from the load event. All three render types now fire `onLoad` once per svg,
+  and again when the svg changes.
 - **SWR is gone; svg markup and the linked set live in an internal store.**
   An application-level `<SWRConfig value={{ fetcher }}>` used to be called for
   this library's internal keys and its JSON answer overwrote the linked set, so

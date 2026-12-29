@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, waitFor } from "@testing-library/react"
+import { StrictMode, useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import setupReactSvg, {
@@ -523,6 +524,31 @@ describe("Svg / SvgProvider as plain components", () => {
 	})
 })
 
+const StateSettingCounter = ({
+	type,
+	SvgComponent,
+	calls,
+}: {
+	type: "inline" | "link" | "external"
+	SvgComponent: typeof Svg
+	calls: () => void
+}) => {
+	const [count, setCount] = useState(0)
+	return (
+		<>
+			<span data-count={count} />
+			<SvgComponent
+				type={type}
+				svg="icon"
+				onLoad={() => {
+					calls()
+					setCount((value) => value + 1)
+				}}
+			/>
+		</>
+	)
+}
+
 describe("onLoad", () => {
 	// Each case gets its own namespace *and* rootFolder. The linked set is shared
 	// by namespace and the fetched markup is cached by url, so two cases sharing
@@ -692,6 +718,65 @@ describe("onLoad", () => {
 		})
 	})
 
+	it("fires again for an inline render that returns to a loaded svg after a pending one", async () => {
+		const { Svg, SvgProvider, config } = setupReactSvg({
+			namespace: "ns-inline-return",
+			rootFolder: "/inline-return",
+			svgMap: {
+				first: { width: 1, height: 1 },
+				second: { width: 1, height: 1 },
+			},
+		})
+		const fetcher = vi.fn(async (url: string) => {
+			if (url.includes("second")) return new Promise<Response>(() => {})
+			return new Response("<path/>")
+		})
+		vi.stubGlobal("fetch", fetcher)
+		const onLoad = vi.fn()
+
+		const tree = (svg: "first" | "second") => (
+			<SvgProvider config={config}>
+				<Svg type="inline" svg={svg} onLoad={onLoad} />
+			</SvgProvider>
+		)
+
+		const { rerender } = render(tree("first"))
+		await waitFor(() => {
+			expect(onLoad).toHaveBeenCalledTimes(1)
+		})
+
+		rerender(tree("second"))
+		rerender(tree("first"))
+
+		await waitFor(() => {
+			expect(onLoad).toHaveBeenCalledTimes(2)
+		})
+	})
+
+	it("fires once for an inline render under StrictMode", async () => {
+		const { Svg, SvgProvider, config } = setupReactSvg({
+			namespace: "ns-inline-strict",
+			rootFolder: "/inline-strict",
+			svgMap: { icon: { width: 1, height: 1 } },
+		})
+		vi.stubGlobal("fetch", async () => new Response("<path/>"))
+		const onLoad = vi.fn()
+
+		const { container } = render(
+			<StrictMode>
+				<SvgProvider config={config}>
+					<Svg type="inline" svg="icon" onLoad={onLoad} />
+				</SvgProvider>
+			</StrictMode>,
+		)
+		await waitFor(() => {
+			expect(container.querySelector("svg > g path")).not.toBeNull()
+		})
+		await new Promise((resolve) => setTimeout(resolve, 20))
+
+		expect(onLoad).toHaveBeenCalledTimes(1)
+	})
+
 	it("fires for a link render once the definitions block is populated", async () => {
 		const { Svg, SvgProvider, config } = makeConfig("link")
 		const onLoad = vi.fn()
@@ -795,4 +880,42 @@ describe("onLoad", () => {
 		})
 		expect(deadFetch).not.toHaveBeenCalled()
 	})
+
+	it.each(["inline", "link", "external"] as const)(
+		"fires a %s onLoad once when it sets state",
+		async (type) => {
+			const {
+				Svg: BoundSvg,
+				SvgProvider: Provider,
+				config,
+			} = makeConfig(`state-${type}`)
+			const calls = vi.fn()
+
+			const { container } = render(
+				<Provider config={config}>
+					<StateSettingCounter
+						type={type}
+						SvgComponent={BoundSvg}
+						calls={calls}
+					/>
+				</Provider>,
+			)
+			if (type === "external") {
+				fireEvent.load(container.querySelector("img") as HTMLImageElement)
+			}
+
+			await waitFor(() => {
+				expect(
+					container.querySelector("[data-count]")?.getAttribute("data-count"),
+				).toBe("1")
+			})
+			await new Promise((resolve) => setTimeout(resolve, 30))
+
+			expect(calls).toHaveBeenCalledTimes(1)
+			if (type === "external") {
+				fireEvent.load(container.querySelector("img") as HTMLImageElement)
+				expect(calls).toHaveBeenCalledTimes(1)
+			}
+		},
+	)
 })

@@ -1,9 +1,10 @@
 "use client"
 
-import { memo, useEffect, useRef } from "react"
+import { memo, useEffect } from "react"
 
 import type { SvgMap, SvgRendererProps } from "../config/types"
 import { useSvgMarkup } from "../functions/svgStore"
+import { useOnLoadOnce } from "../functions/useOnLoadOnce"
 import { BaseSvg } from "./BaseSvg"
 import { SvgGroup } from "./SvgGroup"
 
@@ -31,19 +32,12 @@ export const InlineSvg = memo(
 		loading: _loading,
 		...rest
 	}: InlineSvgProps) => {
-		// A ref keeps a new `onLoad` per render from breaking SvgGroup's memo. Set
-		// during render because SvgGroup's effect runs before any of ours.
-		const onLoadRef = useRef(onLoad)
-		onLoadRef.current = onLoad
-
-		const loadedUrl = useRef<string | null>(null)
 		const markup = useSvgMarkup(url)
+		const notifyLoaded = useOnLoadOnce(url, onLoad)
 
 		useEffect(() => {
-			if (!markup || loadedUrl.current === url) return
-			loadedUrl.current = url
-			onLoadRef.current?.()
-		}, [markup, url])
+			if (markup) notifyLoaded()
+		}, [markup, notifyLoaded])
 
 		return (
 			<BaseSvg {...rest} entry={entry} alt={alt}>
