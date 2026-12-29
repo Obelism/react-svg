@@ -4,7 +4,11 @@ import type React from "react"
 import { memo, useContext } from "react"
 
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
-import { SvgConfigContext, useSvgConfig } from "../config/SvgConfigContext"
+import {
+	contextDefinesSvg,
+	SvgConfigContext,
+	useSvgConfig,
+} from "../config/SvgConfigContext"
 import type {
 	SvgConfig,
 	SvgMap,
@@ -98,17 +102,13 @@ const SvgComponent = memo(
 		// knows how a key becomes a url.
 		const url = resolveSvgUrl(resolvedConfig, key)
 
-		// A link render needs a definitions block from a provider that holds this
-		// exact svg. With only the `config` prop there is none, and the render
-		// would stay empty, so it falls back to inline. See docs/adr/0002.
-		const linkWithoutDefinitions =
+		// Without a definition in the provider a link render would stay empty.
+		const linkWithoutDefinition =
 			type === "link" &&
 			!!config &&
-			(!contextConfig ||
-				contextConfig.namespace !== resolvedConfig.namespace ||
-				!Object.hasOwn(contextConfig.svgMap, key))
+			!contextDefinesSvg(contextConfig, resolvedConfig, key)
 
-		const Renderer = linkWithoutDefinitions
+		const Renderer = linkWithoutDefinition
 			? InlineSvg
 			: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
 

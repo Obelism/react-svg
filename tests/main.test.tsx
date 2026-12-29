@@ -335,6 +335,38 @@ describe("Svg / SvgProvider as plain components", () => {
 			})
 			expect(container.querySelector("use")).toBeNull()
 		})
+
+		it("renders inline when the provider resolves the same key to another url", async () => {
+			const config = createSvgConfig({
+				svgMap: { icon: { width: 1, height: 1 } },
+				rootFolder: "/direct/same-mine",
+				namespace: "same",
+			})
+			const other = createSvgConfig({
+				svgMap: { icon: { width: 1, height: 1 } },
+				rootFolder: "/direct/same-theirs",
+				namespace: "same",
+			})
+			vi.stubGlobal(
+				"fetch",
+				vi.fn(async (url: string) => new Response(`<path data-url="${url}"/>`)),
+			)
+
+			const { container } = render(
+				<SvgProvider config={other}>
+					<Svg svg="icon" config={config} />
+				</SvgProvider>,
+			)
+
+			await waitFor(() => {
+				expect(
+					container
+						.querySelector("svg[viewBox] > g path")
+						?.getAttribute("data-url"),
+				).toBe("/direct/same-mine/icon.svg")
+			})
+			expect(container.querySelector("use")).toBeNull()
+		})
 	})
 
 	it("throws a helpful error without a config", () => {

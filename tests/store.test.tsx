@@ -331,7 +331,7 @@ describe("markup store", () => {
 		error.mockRestore()
 	})
 
-	it("fires onLoad when the provider and the config prop agree but resolve different urls", async () => {
+	it("renders inline and fires onLoad when the provider and the config prop resolve different urls", async () => {
 		const first = setupReactSvg({
 			namespace: "same-ns",
 			rootFolder: "/same-ns-a",
@@ -357,7 +357,12 @@ describe("markup store", () => {
 		await waitFor(() => {
 			expect(onLoad).toHaveBeenCalledTimes(1)
 		})
-		expect(container.querySelector("defs > g path")).not.toBeNull()
+		expect(
+			container
+				.querySelector("svg[viewBox] > g path")
+				?.getAttribute("data-url"),
+		).toBe("/same-ns-b/icon.svg")
+		expect(container.querySelector("defs > g")).toBeNull()
 	})
 
 	it("retries a link svg when a remount happens during the backoff", async () => {
