@@ -2,7 +2,7 @@
 
 import { memo, useEffect } from "react"
 import type { SvgMap, SvgRendererProps } from "../config/types"
-import { useLinkedSvg } from "../functions/useLinkedSet"
+import { useLinkedSvg } from "../functions/svgStore"
 import { BaseSvg } from "./BaseSvg"
 
 export type LinkedSvgProps<SvgMapT extends SvgMap = SvgMap> =
@@ -21,15 +21,13 @@ export const LinkedSvg = memo(
 	({
 		svg,
 		entry,
+		url,
 		alt,
 		onLoad,
-		// The markup is fetched by the definitions block, not here, and neither
-		// value belongs on the `<svg>` element.
-		url: _url,
 		loading: _loading,
 		...rest
 	}: LinkedSvgProps) => {
-		const { id, loaded, register } = useLinkedSvg(String(svg))
+		const { id, loaded, register } = useLinkedSvg(String(svg), url)
 
 		useEffect(() => {
 			register()

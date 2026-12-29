@@ -13,6 +13,16 @@
   it by spreading the generated map in your own config. Nothing about loading
   or rendering svgs changes, and the library's exports are untouched.
 
+### Changed
+
+- **SWR is gone; svg markup and the linked set live in an internal store.**
+  An application-level `<SWRConfig value={{ fetcher }}>` used to be called for
+  this library's internal keys and its JSON answer overwrote the linked set, so
+  linked svgs vanished from the definitions block. The store now fetches,
+  caches and retries on its own. `swr` is no longer a peer dependency, and
+  `use-sync-external-store` is a regular dependency so React 17 keeps working.
+  No API changes: same exports, same props, same ids.
+
 ## 3.0.2
 
 ### Fixed

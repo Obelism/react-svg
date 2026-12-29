@@ -1,8 +1,9 @@
 "use client"
 
-import { memo, useCallback, useRef } from "react"
+import { memo, useEffect, useRef } from "react"
 
 import type { SvgMap, SvgRendererProps } from "../config/types"
+import { useSvgMarkup } from "../functions/svgStore"
 import { BaseSvg } from "./BaseSvg"
 import { SvgGroup } from "./SvgGroup"
 
@@ -36,16 +37,17 @@ export const InlineSvg = memo(
 		onLoadRef.current = onLoad
 
 		const loadedUrl = useRef<string | null>(null)
+		const markup = useSvgMarkup(url)
 
-		const handleLoaded = useCallback(() => {
-			if (loadedUrl.current === url) return
+		useEffect(() => {
+			if (!markup || loadedUrl.current === url) return
 			loadedUrl.current = url
 			onLoadRef.current?.()
-		}, [url])
+		}, [markup, url])
 
 		return (
 			<BaseSvg {...rest} entry={entry} alt={alt}>
-				<SvgGroup url={url} onLoaded={handleLoaded} />
+				{markup ? <SvgGroup url={url} /> : null}
 			</BaseSvg>
 		)
 	},

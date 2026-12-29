@@ -18,7 +18,7 @@ const N = Number(process.env.PERF_N ?? 500)
 
 let run = 0
 
-/** A fresh namespace and folder per scenario, so SWR's cache never carries over. */
+/** A fresh namespace and folder per scenario, so the store never carries over. */
 const makeConfig = (distinct: number) => {
 	run++
 	const svgMap: Record<string, { width: number; height: number }> = {}

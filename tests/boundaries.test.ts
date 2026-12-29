@@ -22,6 +22,13 @@ const COMPONENT_CHUNK =
 	/^(Svg|SvgProvider|SvgGroup|SvgImage|SvgDefinitions|SvgConfigContext|InlineSvg|LinkedSvg)-/
 
 /**
+ * The internal store's state lives at module scope: a consumer with two copies
+ * of it (one per entry point, or one per component chunk) would have two
+ * linked sets and two markup caches. So exactly one chunk per format holds it.
+ */
+const STORE_CHUNK = /^svgStore-.*\.(mjs|js)$/
+
+/**
  * Both formats are published, and a consumer on either one gets the same
  * boundary promises — so both are asserted. `.mjs` chunks back the ESM entry,
  * `.js` chunks back the CommonJS one.
@@ -75,6 +82,15 @@ describe("package boundaries", () => {
 				)
 			}
 		})
+
+		it("ships the internal store as exactly one chunk", () => {
+			const storeChunks = readdirSync(DIST).filter(
+				(file) => STORE_CHUNK.test(file) && file.endsWith(chunkExt),
+			)
+
+			expect(storeChunks.length, "expected exactly one store chunk").toBe(1)
+			expect(isClientModule(read(storeChunks[0] as string))).toBe(true)
+		})
 	})
 
 	it("keeps node: imports out of every library chunk", () => {
@@ -115,7 +131,8 @@ describe("package boundaries", () => {
 			"LinkedSvgEntry",
 			"useLinkedSvg",
 			"useLinkedSvgs",
-			"useMarkLinkedSvgLoaded",
+			"useSvgMarkup",
+			"SvgMarkup",
 		]) {
 			expect(
 				new RegExp(`\\b${internal}\\b`).test(types),
