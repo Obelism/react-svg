@@ -19,7 +19,7 @@ const chunkSpecifiers = (entry: string) =>
 const PURE_HELPERS = ["createSvgConfig", "resolveSvgUrl", "formatSvgPath"]
 
 const COMPONENT_CHUNK =
-	/^(Svg|SvgProvider|SvgGroup|SvgImage|SvgDefinitions|SvgConfigContext|InlineSvg|LinkedSvg)-/
+	/^(Svg|SvgProvider|SvgGroup|SvgImage|SvgDefinitions|SvgConfigContext|InlineSvg|LinkedSvg|DirectSvg)-/
 
 /**
  * The internal store's state lives at module scope: a consumer with two copies
@@ -116,6 +116,7 @@ describe("package boundaries", () => {
 		// shape as a compatibility promise. See docs/adr/0003.
 		for (const internal of [
 			"BaseSvg",
+			"DirectSvg",
 			"InlineSvg",
 			"LinkedSvg",
 			"SvgGroup",

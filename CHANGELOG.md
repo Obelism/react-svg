@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **A `type="link"` svg can point straight at its file.** Give an svg entry an
+  `id` — the id that is on its file's root `<svg>` — and the `<use>` is
+  `<use href="/icons/arrow.svg#icon">` instead of a definition id in the
+  definitions block. The browser loads the file itself: no JS fetch, no
+  definitions block entry, the reference is in the server-rendered HTML, and the
+  browser still makes one request per file, only for files a page renders.
+  Opt-in per entry; `inline`, `external` and custom renderers ignore `id`. It
+  falls back to the definitions block when the url is absolute or
+  protocol-relative, or when `onLoad` is passed (Firefox fires no load event on
+  such a `<use>`). Not usable for files that rely on `url(#…)` — gradients,
+  patterns, masks, clip paths, filters fail in WebKit — or on a `<style>`
+  element or SMIL animation (ignored in Firefox and WebKit); a missing file
+  stays blank with nothing logged, and the file must be same-origin. See the
+  README's *Direct references* section and `docs/adr/0006`.
+
 ## 3.1.0
 
 ### Added

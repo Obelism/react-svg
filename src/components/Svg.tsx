@@ -3,6 +3,7 @@
 import type React from "react"
 import { memo, useContext } from "react"
 
+import { canReferenceDirectly } from "../_shared/canReferenceDirectly"
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
 import {
 	contextDefinesSvg,
@@ -15,6 +16,7 @@ import type {
 	SvgRenderer,
 	SvgRenderMap,
 } from "../config/types"
+import { DirectSvg } from "./DirectSvg"
 import { InlineSvg } from "./InlineSvg"
 import { LinkedSvg } from "./LinkedSvg"
 import { SvgImage } from "./SvgImage"
@@ -102,15 +104,21 @@ const SvgComponent = memo(
 		// knows how a key becomes a url.
 		const url = resolveSvgUrl(resolvedConfig, key)
 
+		// The direct reference needs no provider, so it is checked before the
+		// definitions-block question.
+		const direct = type === "link" && canReferenceDirectly(entry, url, onLoad)
+
 		// Without a definition in the provider a link render would stay empty.
 		const linkWithoutDefinition =
 			type === "link" &&
 			!!config &&
 			!contextDefinesSvg(contextConfig, resolvedConfig, key)
 
-		const Renderer = linkWithoutDefinition
-			? InlineSvg
-			: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
+		const Renderer = direct
+			? DirectSvg
+			: linkWithoutDefinition
+				? InlineSvg
+				: BUILT_IN_RENDERERS[String(type)] || svgRenderers?.[String(type)]
 
 		if (!Renderer) {
 			if (process.env.NODE_ENV !== "production") {
