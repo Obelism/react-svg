@@ -1,15 +1,13 @@
 "use client"
 
 import { useCallback, useEffect, useMemo } from "react"
-import * as shim from "use-sync-external-store/shim"
 
 import { getSvgId } from "../_shared/getSvgId"
 import { resolveSvgUrl } from "../_shared/resolveSvgUrl"
 import { scopeSvgIds } from "../_shared/scopeSvgIds"
 import { useSvgConfig } from "../config/SvgConfigContext"
 import { shouldRetrySvgFetch, svgFetcher } from "./svgFetcher"
-
-const { useSyncExternalStore } = shim
+import { useStoreSnapshot } from "./useStoreSnapshot"
 
 /**
  * Store and hooks in one module on purpose: the state lives at module scope, so
@@ -110,7 +108,7 @@ export const useSvgLoad = (url: string): void => {
  * re-parses the group's contents on a re-render.
  */
 export const useSvgMarkup = (url: string): SvgMarkup | undefined => {
-	const markup = useSyncExternalStore(
+	const markup = useStoreSnapshot(
 		useCallback(
 			(onStoreChange: () => void): (() => void) =>
 				subscribe(url, onStoreChange),
@@ -163,7 +161,7 @@ export const useLinkedSvg = (
 		[namespace, svg, url],
 	)
 
-	const loaded = useSyncExternalStore(
+	const loaded = useStoreSnapshot(
 		useCallback(
 			(onStoreChange: () => void): (() => void) => {
 				const unsubscribers = [
@@ -203,7 +201,7 @@ export const useLinkedSvgs = (): LinkedSvgEntry[] => {
 	const config = useSvgConfig()
 	const { namespace } = config
 
-	const version = useSyncExternalStore(
+	const version = useStoreSnapshot(
 		useCallback(
 			(onStoreChange: () => void): (() => void) =>
 				subscribe(linkedSetTopic(namespace), onStoreChange),

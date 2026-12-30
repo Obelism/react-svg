@@ -663,8 +663,6 @@ Everything else v2 exported is still exported. The internals v3 is built out of 
 
 - [react](https://www.npmjs.com/package/react) - For the JSX runtime, hooks and context. Any version from 17 up
 
-The [use-sync-external-store](https://www.npmjs.com/package/use-sync-external-store) shim is built into the package, so the same code runs on React 17 as on 18 and 19. Its license is in [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md).
-
 The svg markup cache and linked set are the library's own, held in a small internal store. Nothing else is required — an app's own `SWRConfig` fetcher no longer answers this library's reads.
 
 ## License

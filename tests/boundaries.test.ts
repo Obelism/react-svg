@@ -93,26 +93,29 @@ describe("package boundaries", () => {
 		})
 	})
 
-	it("imports only react from the ESM files, and never calls require", () => {
+	it("depends on nothing but react", () => {
 		// Vite serves this package unbundled when it is excluded from the
 		// optimizer, and a browser can't load a CommonJS dependency as served.
-		const esmFiles = readdirSync(DIST, { recursive: true })
+		const libraryFiles = readdirSync(DIST, { recursive: true })
 			.map(String)
-			.filter((name) => name.endsWith(".mjs"))
+			.filter((name) => /\.(?:js|mjs|cjs)$/.test(name))
+			.filter((name) => !name.startsWith("bin"))
 
-		expect(esmFiles.length).toBeGreaterThan(0)
+		expect(libraryFiles.length).toBeGreaterThan(0)
 
-		for (const file of esmFiles) {
+		for (const file of libraryFiles) {
 			const source = read(file)
 			const packages = [
 				...source.matchAll(
-					/(?:\bfrom|\bimport)\s*\(?\s*["']([^."'][^"']*)["']/g,
+					/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']([^."'][^"']*)["']/g,
 				),
 			].map((match) => match[1])
 
-			expect(source, `${file} calls require`).not.toMatch(/\brequire\(/)
 			for (const name of packages) {
 				expect(["react", "react/jsx-runtime"], file).toContain(name)
+			}
+			if (file.endsWith(".mjs")) {
+				expect(source, file).not.toMatch(/\brequire\(/)
 			}
 		}
 	})
