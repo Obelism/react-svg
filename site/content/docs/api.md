@@ -51,7 +51,7 @@ It creates no components, so the module can be used by server components.
 | Field | Type | What it does |
 | --- | --- | --- |
 | `width`, `height` | `number` | Size of the `viewBox`. Required. |
-| `x`, `y` | `number` | Start of the `viewBox`. Default 0. |
+| `x`, `y` | `number` | Start of the `viewBox`. Only passed on to custom renderers: the browser applies the one in the file. |
 | `path` | `string` | URL of the file, instead of `rootFolder` plus name. |
 | `alt` | `string` | Text for the SVG. See [accessibility](/docs/styling#accessibility). |
 | `id` | `string` | The id on the file's `<svg>`, for a [direct reference](/docs/direct-references). |
@@ -160,7 +160,7 @@ type Props = SvgRendererProps<Record<keyof typeof svgMap, SvgEntry>>
 export function FramedSvg({ url, alt, entry }: Props) {
 	return (
 		<span className="frame">
-			<img src={url} alt={alt || entry.alt || ""} />
+			<img src={url} alt={alt ?? entry.alt ?? ""} />
 		</span>
 	)
 }

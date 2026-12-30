@@ -19,9 +19,9 @@ Point `rootFolder` and `path` only at files you control: files in your repositor
 
 ## Ids
 
-Two files may both use `id="a"` for a gradient or a mask. On one page they would collide, so the library renames an id that the same file uses in `url(#a)` or `href="#a"` to one scoped to that file, such as `_1x2y3z-a`. Those uses are renamed with it.
+Two files may both use `id="a"` for a gradient or a mask. On one page they would collide, so the library renames an id that the same file uses in `url(#a)`, `href="#a"`, an `aria-*` attribute such as `aria-labelledby`, or an animation's `begin` or `end` to one scoped to that file, such as `_1x2y3z-a`. Those uses are renamed with it.
 
-Any other id keeps its name, so your CSS can still select it with `inline`. That includes an id used only by a `<style>` selector, `aria-labelledby` or an animation's `begin`. Make those unique yourself.
+Any other id keeps its name, so your CSS can still select it with `inline`. That includes an id used only by a `<style>` selector. Make those unique yourself.
 
 Two configs with an SVG of the same name need their own [namespace](/docs/api#namespace).
 

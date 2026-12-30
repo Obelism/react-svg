@@ -146,4 +146,4 @@ export const { Svg, SvgProvider, config } = setupReactSvg({
 ```
 
 > [!NOTE]
-> `alt=""` does not remove the text of the entry. Use `aria-hidden="true"` to hide such an SVG.
+> `alt=""` removes the text of the entry for that one use. With `link` and `inline`, add `aria-hidden="true"` to hide the SVG from screen readers.

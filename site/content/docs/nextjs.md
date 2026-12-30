@@ -123,7 +123,7 @@ export function ImageSvg({
 		<Image
 			{...rest}
 			src={url}
-			alt={alt || entry.alt || ""}
+			alt={alt ?? entry.alt ?? ""}
 			width={entry.width}
 			height={entry.height}
 			unoptimized
