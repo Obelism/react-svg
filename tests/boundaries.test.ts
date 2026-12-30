@@ -93,6 +93,33 @@ describe("package boundaries", () => {
 		})
 	})
 
+	it("depends on nothing but react", () => {
+		// Vite serves this package unbundled when it is excluded from the
+		// optimizer, and a browser can't load a CommonJS dependency as served.
+		const libraryFiles = readdirSync(DIST, { recursive: true })
+			.map(String)
+			.filter((name) => /\.(?:js|mjs|cjs)$/.test(name))
+			.filter((name) => !name.startsWith("bin"))
+
+		expect(libraryFiles.length).toBeGreaterThan(0)
+
+		for (const file of libraryFiles) {
+			const source = read(file)
+			const packages = [
+				...source.matchAll(
+					/(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']([^."'][^"']*)["']/g,
+				),
+			].map((match) => match[1])
+
+			for (const name of packages) {
+				expect(["react", "react/jsx-runtime"], file).toContain(name)
+			}
+			if (file.endsWith(".mjs")) {
+				expect(source, file).not.toMatch(/\brequire\(/)
+			}
+		}
+	})
+
 	it("keeps node: imports out of every library chunk", () => {
 		// The CLI under dist/bin is the only entry allowed to reach node:; the
 		// library also runs in browsers and edge runtimes.

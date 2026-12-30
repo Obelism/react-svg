@@ -1,5 +1,17 @@
 # Changelog
 
+## 3.2.1
+
+### Fixed
+
+- **A page no longer goes blank in Vite's dev server when this package is
+  excluded from the dependency optimizer.** The `use-sync-external-store` shim
+  is CommonJS, and unbundled it threw `module is not defined` in the browser.
+  The package now uses React's own `useSyncExternalStore`, with a small
+  fallback for React 17, so `react` is its only dependency. If you added
+  `"@obelism/react-svg > use-sync-external-store/shim"` to
+  `optimizeDeps.include`, remove it.
+
 ## 3.2.0
 
 ### Added

@@ -662,7 +662,6 @@ Everything else v2 exported is still exported. The internals v3 is built out of 
 ## Dependencies
 
 - [react](https://www.npmjs.com/package/react) - For the JSX runtime, hooks and context. Any version from 17 up
-- [use-sync-external-store](https://www.npmjs.com/package/use-sync-external-store) - The `useSyncExternalStore` shim, so the same code runs on React 17 as on 18 and 19. It is a dependency, not a peer: nothing to install or configure
 
 The svg markup cache and linked set are the library's own, held in a small internal store. Nothing else is required — an app's own `SWRConfig` fetcher no longer answers this library's reads.
 

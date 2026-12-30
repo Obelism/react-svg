@@ -18,9 +18,12 @@ and never re-parses the group's contents.
 
 ## Consequences
 
-- `swr` is no longer a dependency or a peer dependency. `useSyncExternalStore`
-  comes from `use-sync-external-store/shim`, a regular dependency, because
-  React 17 does not have it and the peer range still starts there.
+- `swr` is no longer a dependency or a peer dependency. The hooks read the store
+  through React's own `useSyncExternalStore`, with a small fallback
+  (`src/functions/useStoreSnapshot.ts`) because the peer range starts at
+  React 17, which does not have it. The `use-sync-external-store` shim did this
+  first, but it is CommonJS, which a browser can't load when Vite serves this
+  package without prebundling it.
 - The store's state lives at module scope, so there must only ever be one copy
   of its chunk. A build that duplicates it would give two linked sets and two
   markup caches; `tests/boundaries.test.ts` asserts exactly one store chunk per
