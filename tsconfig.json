@@ -15,6 +15,7 @@
 		"rootDir": "./src",
 		"strict": true,
 		"target": "ES2018",
+		"types": ["node"],
 		"noEmitOnError": true,
 		"incremental": true
 	},

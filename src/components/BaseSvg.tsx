@@ -15,7 +15,7 @@ export type BaseSvgProps = {
  * viewBox from the svg map and renders the alt text, if any, as a `<title>`.
  */
 export const BaseSvg = ({ entry, alt, children, ...rest }: BaseSvgProps) => {
-	const title = alt || entry.alt
+	const title = alt ?? entry.alt
 
 	return (
 		// biome-ignore lint/a11y/noSvgWithoutTitle: title only when alt is set; consumers label or hide it via passed-through aria props

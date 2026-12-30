@@ -98,15 +98,31 @@ const hashUrl = (url: string): string => {
 const URL_REF = /url\(\s*(?:["']|&quot;|&apos;)?#([^"')&;\s]+)/g
 const SELECTOR = /#([A-Za-z_][\w-]*)(?=[^{};]*\{)/g
 
-const idsIn = (source: string, pattern: RegExp): string[] => {
-	const ids: string[] = []
-	pattern.lastIndex = 0
-	let match = pattern.exec(source)
-	while (match !== null) {
-		ids.push(match[1] as string)
-		match = pattern.exec(source)
-	}
-	return ids
+const mapUrlRefs = (text: string, onId: (id: string) => string): string =>
+	text.replace(URL_REF, (whole, id: string) =>
+		whole.replace(`#${id}`, () => `#${onId(id)}`),
+	)
+
+const ARIA_REFS =
+	/^aria-(?:activedescendant|controls|describedby|details|errormessage|flowto|labelledby|owns)$/
+
+/** The attribute's value with every id it references passed through `onId`. */
+const mapRefs = (
+	name: string,
+	value: string,
+	onId: (id: string) => string,
+): string => {
+	if (name === "href" || name === "xlink:href")
+		return value.startsWith("#") ? `#${onId(value.slice(1))}` : value
+	if (ARIA_REFS.test(name)) return value.replace(/\S+/g, (id) => onId(id))
+	if (name === "begin" || name === "end")
+		// A leading digit or sign is a time offset such as `0.5s`, not an id.
+		return value.replace(
+			/(^|;)(\s*)([^\s;.+\-\d][^;.]*)(?=\.)/g,
+			(_whole, separator: string, space: string, id: string) =>
+				`${separator}${space}${onId(id)}`,
+		)
+	return mapUrlRefs(value, onId)
 }
 
 /**
@@ -117,20 +133,19 @@ const idsIn = (source: string, pattern: RegExp): string[] => {
 export const scopeSvgIds = (markup: string, url: string): string => {
 	const declared = new Set<string>()
 	const referenced = new Set<string>()
+	const collect = (id: string): string => {
+		referenced.add(id)
+		return id
+	}
 
 	walk(
 		markup,
 		(name, value) => {
 			if (name === "id") declared.add(value)
-			for (const id of idsIn(value, URL_REF)) referenced.add(id)
-			if ((name === "href" || name === "xlink:href") && value.startsWith("#"))
-				referenced.add(value.slice(1))
+			else mapRefs(name, value, collect)
 			return value
 		},
-		(css) => {
-			for (const id of idsIn(css, URL_REF)) referenced.add(id)
-			return css
-		},
+		(css) => mapUrlRefs(css, collect),
 	)
 
 	const renamedIds = new Set<string>()
@@ -141,57 +156,14 @@ export const scopeSvgIds = (markup: string, url: string): string => {
 	const renamed = (id: string): string =>
 		renamedIds.has(id) ? `${prefix}${id}` : id
 
-	const rewriteRefs = (text: string): string => {
-		URL_REF.lastIndex = 0
-		return text.replace(URL_REF, (whole, id: string) => {
-			const next = renamed(id)
-			return next === id ? whole : whole.replace(`#${id}`, () => `#${next}`)
-		})
-	}
-
 	return walk(
 		markup,
-		(name, value) => {
-			if (name === "id") {
-				const next = renamed(value)
-				return next === value ? value : next
-			}
-			if (name === "href" || name === "xlink:href") {
-				if (!value.startsWith("#")) return value
-				const id = value.slice(1)
-				const next = renamed(id)
-				return next === id ? value : `#${next}`
-			}
-			if (
-				name === "aria-labelledby" ||
-				name === "aria-describedby" ||
-				name === "aria-controls" ||
-				name === "aria-owns"
-			) {
-				return value.replace(/\S+/g, (token) => renamed(token))
-			}
-			if (name === "begin" || name === "end") {
-				return value
-					.split(";")
-					.map((item) => {
-						const start = item.search(/\S/)
-						if (start < 0) return item
-						const rest = item.slice(start)
-						const dot = rest.indexOf(".")
-						if (dot < 0) return item
-						const next = renamed(rest.slice(0, dot))
-						return next === rest.slice(0, dot)
-							? item
-							: `${item.slice(0, start)}${next}${rest.slice(dot)}`
-					})
-					.join(";")
-			}
-			return rewriteRefs(value)
-		},
+		(name, value) =>
+			name === "id" ? renamed(value) : mapRefs(name, value, renamed),
 		(css) =>
-			rewriteRefs(css).replace(SELECTOR, (whole, id: string) => {
-				const next = renamed(id)
-				return next === id ? whole : `#${next}`
-			}),
+			mapUrlRefs(css, renamed).replace(
+				SELECTOR,
+				(_whole, id: string) => `#${renamed(id)}`,
+			),
 	)
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { memo, useEffect, useRef } from "react"
+import { memo, useCallback, useEffect, useRef } from "react"
 import type { SvgMap, SvgRendererProps } from "../config/types"
 import { useOnLoadOnce } from "../functions/useOnLoadOnce"
 
@@ -24,15 +24,44 @@ export const SvgImage = memo(
 		alt,
 		style,
 		onLoad,
+		// A prop from React 19 on, which the internal ref would overwrite.
+		ref,
 		...rest
 	}: SvgImageProps) => {
 		const imgRef = useRef<HTMLImageElement>(null)
 		const notifyLoaded = useOnLoadOnce(url, onLoad)
+		const mergedRef = useCallback(
+			(
+				img: HTMLImageElement | null,
+			): ReturnType<React.RefCallback<Element>> => {
+				imgRef.current = img
+				if (typeof ref === "function") return ref(img)
+				if (ref) ref.current = img
+			},
+			[ref],
+		)
 
 		// An image served from memory can be complete before its load listener
 		// is attached, so check on mount as well.
 		useEffect(() => {
-			if (imgRef.current?.complete) notifyLoaded()
+			const img = imgRef.current
+			if (!img?.complete) return
+			if (img.naturalWidth > 0) {
+				notifyLoaded()
+				return
+			}
+			let active = true
+			// A broken image is complete too, but so is, in some browsers, a valid
+			// svg without a natural width. Only decode tells them apart.
+			img.decode?.().then(
+				() => {
+					if (active) notifyLoaded()
+				},
+				() => {},
+			)
+			return () => {
+				active = false
+			}
 		}, [notifyLoaded])
 
 		// A plain <img> on purpose: the external render type exists to hand the
@@ -42,13 +71,13 @@ export const SvgImage = memo(
 			<img
 				{...rest}
 				onLoad={notifyLoaded}
-				ref={imgRef}
+				ref={mergedRef}
 				style={{
 					aspectRatio: `${entry.width}/${entry.height}`,
 					position: "relative",
 					...style,
 				}}
-				alt={alt || entry?.alt || ""}
+				alt={alt ?? entry.alt ?? ""}
 				src={url}
 				loading={loading}
 			/>

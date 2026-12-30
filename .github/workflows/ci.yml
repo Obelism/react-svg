@@ -29,6 +29,9 @@ jobs:
             - name: Lint
               run: npm run lint
 
+            - name: Typecheck
+              run: npm run typecheck
+
             # Build before test: the suite imports the built package, so what
             # gets verified is what gets published.
             - name: Build
