@@ -1,5 +1,30 @@
 # Changelog
 
+## 3.2.2
+
+### Fixed
+
+- **An svg whose viewBox does not start at `0 0` is no longer shifted out of
+  view.** The file's own origin is applied by the browser, so the entry's `x` and
+  `y` were applied on top of it. A non-zero `x`/`y` no longer affects the
+  built-in render types; custom renderers still receive it.
+- **The default import is callable under `moduleResolution: "NodeNext"`.** ESM
+  consumers now get their own type declarations, where they used to get TS2349.
+- **`alt=""` overrides the entry's `alt`**, marking that usage as decorative.
+- **A `ref` on a `type="external"` svg reaches the `<img>` on React 19**, cleanup
+  functions included.
+- **`onLoad` no longer fires for a `type="external"` image that had already
+  failed to load when it mounted.**
+- **Two files that use the same id for their `<title>` keep their own accessible
+  name.** An id referenced only by an `aria-*` attribute such as
+  `aria-labelledby`, or by an animation's `begin`/`end`, is now renamed per file
+  like the others. CSS or JS that selects such an id has to stop relying on it.
+
+### Changed
+
+- The package declares `"sideEffects": false`, so bundlers can drop the parts you
+  don't import.
+
 ## 3.2.1
 
 ### Fixed

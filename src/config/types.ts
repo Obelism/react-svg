@@ -9,7 +9,9 @@ export type SvgEntry = {
 	path?: string
 	width: number
 	height: number
+	/** Only passed on to custom renderers. */
 	x?: number
+	/** Only passed on to custom renderers. */
 	y?: number
 	alt?: string
 	/**

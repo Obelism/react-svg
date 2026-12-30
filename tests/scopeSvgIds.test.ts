@@ -80,22 +80,39 @@ describe("scopeSvgIds", () => {
 		expect(scoped(markup)).toBe(markup)
 	})
 
-	it("does not rename an id that is only named by aria or SMIL", () => {
-		const markup =
-			'<title id="t">T</title><rect id="r"/><path aria-labelledby="t" begin="r.click"/>'
-		expect(scoped(markup)).toBe(markup)
-	})
-
-	it("does not rename an id that is only named by aria or SMIL even when referenced", () => {
+	it.each([
+		"aria-activedescendant",
+		"aria-controls",
+		"aria-describedby",
+		"aria-details",
+		"aria-errormessage",
+		"aria-flowto",
+		"aria-labelledby",
+		"aria-owns",
+	])("renames an id that is only referenced by %s", (attribute) => {
 		const p = prefixFor()
-		expect(
-			scoped(
-				'<title id="t">T</title><rect id="r" fill="url(#r)"/><path aria-labelledby="t" begin="r.click"/>',
-			),
-		).toBe(
-			`<title id="t">T</title><rect id="${p}r" fill="url(#${p}r)"/><path aria-labelledby="t" begin="${p}r.click"/>`,
+		expect(scoped(`<title id="t">T</title><g ${attribute}="t"/>`)).toBe(
+			`<title id="${p}t">T</title><g ${attribute}="${p}t"/>`,
 		)
 	})
+
+	it("keeps the accessible names of two files apart", () => {
+		const markup =
+			'<svg aria-labelledby="title"><title id="title">T</title></svg>'
+		expect(scoped(markup, "/icons/a.svg")).not.toBe(
+			scoped(markup, "/icons/b.svg"),
+		)
+	})
+
+	it.each(["begin", "end"])(
+		"renames an id that is only referenced by %s",
+		(attribute) => {
+			const p = prefixFor()
+			expect(
+				scoped(`<rect id="r"/><set ${attribute}="0.5s; r.click+1s"/>`),
+			).toBe(`<rect id="${p}r"/><set ${attribute}="0.5s; ${p}r.click+1s"/>`)
+		},
+	)
 
 	it("scopes aria-labelledby and aria-describedby tokens for renamed ids", () => {
 		const p = prefixFor()
@@ -115,7 +132,7 @@ describe("scopeSvgIds", () => {
 				'<g id="a"/><g id="a.b"/><use href="#a" aria-labelledby="a.b a"/>',
 			),
 		).toBe(
-			`<g id="${p}a"/><g id="a.b"/><use href="#${p}a" aria-labelledby="a.b ${p}a"/>`,
+			`<g id="${p}a"/><g id="${p}a.b"/><use href="#${p}a" aria-labelledby="${p}a.b ${p}a"/>`,
 		)
 	})
 

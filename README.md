@@ -120,9 +120,9 @@ This is the key/value store for all SVGs you want in your application. The provi
 - `path` {string} - Path of the SVG, optional when the rootFolder is set
 - `width` {number} - Viewbox width of the SVG
 - `height` {number} - Viewbox height of the SVG
-- `x` {number} - (optional) Horizontal start position of the SVG Viewbox
-- `y` {number} - (optional) Vertical start position of the SVG Viewbox
-- `alt` {string} - (optional) SVG alt text, rendered as the `<title>` of `link` and `inline` svgs. Leave it empty for decorative usage: no `<title>` is rendered then, so pass `aria-hidden` to hide the svg from assistive tech
+- `x` {number} - (optional) Horizontal start position of the SVG Viewbox. The browser applies the file's own viewBox origin, so the built-in render types ignore it; it is only passed on to custom renderers
+- `y` {number} - (optional) Vertical start position of the SVG Viewbox. Like `x`, only passed on to custom renderers
+- `alt` {string} - (optional) SVG alt text, rendered as the `<title>` of `link` and `inline` svgs. Leave it empty for decorative usage: no `<title>` is rendered then, so pass `aria-hidden` to hide the svg from assistive tech. An `alt` prop on `Svg` overrides it per usage; `alt=""` marks that usage as decorative (no `<title>`, or `alt=""` on an `external` image)
 - `id` {string} - (optional) The id on the svg file's root element. Set it to let `type="link"` point straight at the file instead of fetching it into the definitions block; see [Direct references](#direct-references). Ignored by `inline`, `external` and custom renderers. A directly referenced file is parsed as strict XML by the browser, where the fetched path is forgiving: a missing `xmlns`, a bare `&` or another XML error makes it render blank, so set this only on files that are well-formed XML
 - `sprite` {string} - (optional) A file in `rootFolder` holding this svg among others, extension and optional query included, such as `nav.sprite.svg?v=1a2b3c`. `type="link"` then points at that file; see [Sprite sets](#sprite-sets)
 
@@ -363,9 +363,9 @@ The `link` and `inline` render types fetch the raw SVG file contents and insert 
 
 ### Ids inside an svg
 
-An svg file often declares ids of its own — a gradient, a clip path, a mask — and references them within the same file. Two files that both call one `id="a"` would collide once both are on the page, so an id that its file both declares and references is renamed to a file-scoped one (`_<hash of the url>-a`) when the markup is stored. The rename covers `id` attributes, `url(#…)` and `href="#…"` references, `aria-labelledby`/`aria-describedby`, SMIL `begin`/`end` events, and `#id` selectors in a `<style>` block.
+An svg file often declares ids of its own — a gradient, a clip path, a mask — and references them within the same file. Two files that both call one `id="a"` would collide once both are on the page, so an id that its file both declares and references is renamed to a file-scoped one (`_<hash of the url>-a`) when the markup is stored. The rename covers `id` attributes, `url(#…)` and `href="#…"` references, id references in `aria-*` attributes such as `aria-labelledby`, SMIL `begin`/`end` events, and `#id` selectors in a `<style>` block.
 
-Ids a file declares but never references are left alone, so you can still target them from your own CSS or JS when the svg is rendered inline. **Class names inside a `<style>` block are not scoped**: `.a` from one file and `.a` from another share a name. Name your classes per file if that matters to you.
+Ids a file declares but never references, or only uses in a `<style>` selector, are left alone, so you can still target them from your own CSS or JS when the svg is rendered inline. **Class names inside a `<style>` block are not scoped**: `.a` from one file and `.a` from another share a name. Name your classes per file if that matters to you.
 
 ### Preloading critical icons
 

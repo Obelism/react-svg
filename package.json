@@ -9,7 +9,7 @@
 		"cache"
 	],
 	"license": "MIT",
-	"version": "3.2.1",
+	"version": "3.2.2",
 	"author": "Obelism <hello@obelism.studio> (https://www.obelism.studio)",
 	"repository": {
 		"type": "git",
@@ -21,11 +21,17 @@
 	},
 	"exports": {
 		".": {
-			"types": "./dist/index.d.ts",
-			"import": "./dist/index.mjs",
-			"require": "./dist/index.cjs"
+			"import": {
+				"types": "./dist/index.d.mts",
+				"default": "./dist/index.mjs"
+			},
+			"require": {
+				"types": "./dist/index.d.ts",
+				"default": "./dist/index.cjs"
+			}
 		}
 	},
+	"sideEffects": false,
 	"files": [
 		"dist"
 	],
@@ -34,6 +40,7 @@
 		"build": "bunchee --minify --sourcemap=false",
 		"test": "vitest",
 		"test:ci": "vitest run",
+		"typecheck": "tsc --noEmit --incremental false",
 		"lint": "biome check",
 		"lint:fix": "biome check --fix",
 		"format": "biome format --write"
