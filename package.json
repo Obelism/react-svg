@@ -9,7 +9,7 @@
 		"cache"
 	],
 	"license": "MIT",
-	"version": "3.2.0",
+	"version": "3.2.1",
 	"author": "Obelism <hello@obelism.studio> (https://www.obelism.studio)",
 	"repository": {
 		"type": "git",
@@ -27,7 +27,8 @@
 		}
 	},
 	"files": [
-		"dist"
+		"dist",
+		"THIRD-PARTY-LICENSES.md"
 	],
 	"scripts": {
 		"dev": "bunchee -w",
@@ -37,9 +38,6 @@
 		"lint": "biome check",
 		"lint:fix": "biome check --fix",
 		"format": "biome format --write"
-	},
-	"dependencies": {
-		"use-sync-external-store": "^1.7.0"
 	},
 	"peerDependencies": {
 		"react": ">=17.0.0"
@@ -60,6 +58,7 @@
 		"ts-node": "^10.9.2",
 		"tslib": "^2.9.1",
 		"typescript": "^7.1.2",
+		"use-sync-external-store": "^1.7.0",
 		"vitest": "^5.1.2"
 	}
 }

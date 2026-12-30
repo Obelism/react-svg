@@ -93,6 +93,28 @@ describe("package boundaries", () => {
 		})
 	})
 
+	it("keeps the ESM chunks free of CommonJS", () => {
+		// Vite serves this package unbundled when it is excluded from the
+		// optimizer, and a browser can't load a CommonJS dependency as served.
+		const esmFiles = readdirSync(DIST, { recursive: true })
+			.map(String)
+			.filter((name) => name.endsWith(".mjs"))
+
+		expect(esmFiles.length).toBeGreaterThan(0)
+
+		for (const file of esmFiles) {
+			const source = read(file)
+			const packages = [
+				...source.matchAll(/(?:\bfrom|\bimport)\s*["']([^."'][^"']*)["']/g),
+			].map((match) => match[1])
+
+			expect(source, ` calls require`).not.toMatch(/\brequire\(/)
+			for (const name of packages) {
+				expect(["react", "react/jsx-runtime"], file).toContain(name)
+			}
+		}
+	})
+
 	it("keeps node: imports out of every library chunk", () => {
 		// The CLI under dist/bin is the only entry allowed to reach node:; the
 		// library also runs in browsers and edge runtimes.
