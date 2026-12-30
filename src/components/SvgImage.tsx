@@ -31,7 +31,9 @@ export const SvgImage = memo(
 		const imgRef = useRef<HTMLImageElement>(null)
 		const notifyLoaded = useOnLoadOnce(url, onLoad)
 		const mergedRef = useCallback(
-			(img: HTMLImageElement | null) => {
+			(
+				img: HTMLImageElement | null,
+			): ReturnType<React.RefCallback<Element>> => {
 				imgRef.current = img
 				if (typeof ref === "function") return ref(img)
 				if (ref) ref.current = img
@@ -44,10 +46,22 @@ export const SvgImage = memo(
 		useEffect(() => {
 			const img = imgRef.current
 			if (!img?.complete) return
-			if (img.naturalWidth > 0) notifyLoaded()
+			if (img.naturalWidth > 0) {
+				notifyLoaded()
+				return
+			}
+			let active = true
 			// A broken image is complete too, but so is, in some browsers, a valid
 			// svg without a natural width. Only decode tells them apart.
-			else img.decode?.().then(notifyLoaded, () => {})
+			img.decode?.().then(
+				() => {
+					if (active) notifyLoaded()
+				},
+				() => {},
+			)
+			return () => {
+				active = false
+			}
 		}, [notifyLoaded])
 
 		// A plain <img> on purpose: the external render type exists to hand the

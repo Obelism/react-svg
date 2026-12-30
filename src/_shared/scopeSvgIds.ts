@@ -116,8 +116,9 @@ const mapRefs = (
 		return value.startsWith("#") ? `#${onId(value.slice(1))}` : value
 	if (ARIA_REFS.test(name)) return value.replace(/\S+/g, (id) => onId(id))
 	if (name === "begin" || name === "end")
+		// A leading digit or sign is a time offset such as `0.5s`, not an id.
 		return value.replace(
-			/(^|;)(\s*)([^\s;.][^;.]*)(?=\.)/g,
+			/(^|;)(\s*)([^\s;.+\-\d][^;.]*)(?=\.)/g,
 			(_whole, separator: string, space: string, id: string) =>
 				`${separator}${space}${onId(id)}`,
 		)

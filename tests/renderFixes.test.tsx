@@ -133,9 +133,11 @@ describe("external onLoad for an image complete on mount", () => {
 
 		const { Svg, config } = makeConfig()
 		const onLoad = vi.fn()
-		render(<Svg type="external" svg="icon" onLoad={onLoad} config={config} />)
+		const { unmount } = render(
+			<Svg type="external" svg="icon" onLoad={onLoad} config={config} />,
+		)
 
-		return { onLoad, decode: decodeSpy }
+		return { onLoad, decode: decodeSpy, unmount }
 	}
 
 	afterEach(() => {
@@ -160,6 +162,15 @@ describe("external onLoad for an image complete on mount", () => {
 		await settle()
 
 		expect(decode).toHaveBeenCalled()
+		expect(onLoad).not.toHaveBeenCalled()
+	})
+
+	it("does not notify when it unmounts before decoding", async () => {
+		const { onLoad, unmount } = mountComplete(0, async () => {})
+
+		unmount()
+		await settle()
+
 		expect(onLoad).not.toHaveBeenCalled()
 	})
 

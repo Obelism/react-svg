@@ -114,6 +114,12 @@ describe("scopeSvgIds", () => {
 		},
 	)
 
+	it("leaves time offsets alone when an id is the same number", () => {
+		const markup =
+			'<g id="0"/><g id="1"/><g id="-1"/><set begin="1.5s" end="2s; 0.5s;-1.5s;+1.5s"/>'
+		expect(scoped(markup)).toBe(markup)
+	})
+
 	it("scopes aria-labelledby and aria-describedby tokens for renamed ids", () => {
 		const p = prefixFor()
 		expect(
