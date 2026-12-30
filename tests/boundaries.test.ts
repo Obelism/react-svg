@@ -93,7 +93,7 @@ describe("package boundaries", () => {
 		})
 	})
 
-	it("keeps the ESM chunks free of CommonJS", () => {
+	it("imports only react from the ESM files, and never calls require", () => {
 		// Vite serves this package unbundled when it is excluded from the
 		// optimizer, and a browser can't load a CommonJS dependency as served.
 		const esmFiles = readdirSync(DIST, { recursive: true })
@@ -105,10 +105,12 @@ describe("package boundaries", () => {
 		for (const file of esmFiles) {
 			const source = read(file)
 			const packages = [
-				...source.matchAll(/(?:\bfrom|\bimport)\s*["']([^."'][^"']*)["']/g),
+				...source.matchAll(
+					/(?:\bfrom|\bimport)\s*\(?\s*["']([^."'][^"']*)["']/g,
+				),
 			].map((match) => match[1])
 
-			expect(source, ` calls require`).not.toMatch(/\brequire\(/)
+			expect(source, `${file} calls require`).not.toMatch(/\brequire\(/)
 			for (const name of packages) {
 				expect(["react", "react/jsx-runtime"], file).toContain(name)
 			}
