@@ -13,7 +13,6 @@
 - **Format**: `npm run format` - Format code with Biome (tabs, semicolons as needed, trailing commas)
 - **Test**: `npm run test` - Run tests in watch mode with Vitest (jsdom environment)
 - **Test single**: `npm run test -- --run tests/main.test.tsx` - Run specific test file once
-- **Test UI**: `npm run test:ui` - Open interactive Vitest UI
 
 ## Code Style & Guidelines
 
@@ -32,7 +31,7 @@
 - Strict mode enabled (`strict: true`)
 - Require return types on functions and exports
 - No unused locals/parameters (`noUnusedLocals/Parameters: true`)
-- Target: ES2018, JSX: react
+- Target: ES2018, JSX: react-jsx
 - Full type safety required
 
 **React Conventions**:
@@ -51,12 +50,12 @@
 - Functions: camelCase (`setupReactSvg`, `formatSvgPath`)
 - Types/Interfaces: PascalCase
 - Constants: camelCase or UPPER_SNAKE_CASE for magic strings
-- Files: kebab-case (`svgGenerator.tsx`, `useSvgLoaded.ts`)
+- Files: camelCase (`scopeSvgIds.ts`, `useOnLoadOnce.ts`), PascalCase for components and contexts (`SvgProvider.tsx`)
 
 **Project Structure**:
-- `/src` - Source code (generators, functions, config, types)
+- `/src` - Source code (components, functions, config, types, CLI)
 - `/dist` - Build output (excluded from version control)
-- `/example` - Next.js demo app
+- `/examples` - Next.js and Waku demo apps
 - `/tests` - Vitest test files
 
 ## Agent skills
