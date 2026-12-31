@@ -2,7 +2,6 @@
 
 ## Important Guidelines
 
-- **NEVER interact with git** - Do not use git commands, create commits, push changes, or modify repository state
 - Always use absolute file paths, never rely on changing directories
 - Run tests and builds before considering work complete
 
