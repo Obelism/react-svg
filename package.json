@@ -8,6 +8,7 @@
 		"request",
 		"cache"
 	],
+	"homepage": "https://www.obelism.studio/open-source/react-svg",
 	"license": "MIT",
 	"version": "3.2.2",
 	"author": "Obelism <hello@obelism.studio> (https://www.obelism.studio)",
