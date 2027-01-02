@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **Id scoping costs 2.4–28× less, byte for byte.** A fetched svg's ids are
+  renamed only after two cheap scans confirm the file declares an `id` and
+  holds something that can reference one, so the common icon — no ids at all
+  — skips the walk entirely, and a file with ids but no references (a Figma
+  export, a sprite file) skips it too. Per tag, one scan decides whether the
+  tag can matter at all. Measured on the fixtures in `tests/bench/`: a 232KB
+  illustration with gradients and references scopes in 0.7ms where it took
+  4.5ms, a 109KB sprite file in 69µs where it took 1.2ms, a Figma export in
+  31µs where it took 0.6ms, and a plain icon in under a microsecond where it
+  took 26µs; the smallest icon that renames improves 2.4×. The output is
+  unchanged — pinned by a differential fuzz against the previous
+  implementation (`tests/fuzzScopeSvgIds.test.ts`) as well as the existing
+  suite.
+
 ## 3.2.2
 
 ### Fixed
