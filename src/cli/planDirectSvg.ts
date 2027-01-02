@@ -17,28 +17,29 @@ const SMIL = new Set([
 const localName = (name: string): string =>
 	name.slice(name.lastIndexOf(":") + 1)
 
-const isHref = (name: string): boolean =>
-	localName(name).toLowerCase() === "href"
-
 /** `\72 ` → `r`, `\X` → `X`. */
+const CSS_ESCAPE = /\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\([\s\S])/g
+const CSS_COMMENT = /\/\*[\s\S]*?\*\//g
+const CSS_URL = /url\(/i
+
+const isHref = (name: string): boolean =>
+	name === "href" || localName(name).toLowerCase() === "href"
+
 const decodeCssEscapes = (value: string): string =>
-	value.replace(
-		/\\([0-9a-fA-F]{1,6})[ \t\n\r\f]?|\\([\s\S])/g,
-		(_match, hex, char) => {
-			if (hex !== undefined) {
-				const code = parseInt(hex, 16)
-				return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ""
-			}
-			return char as string
-		},
-	)
+	value.replace(CSS_ESCAPE, (_match, hex, char) => {
+		if (hex !== undefined) {
+			const code = parseInt(hex, 16)
+			return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ""
+		}
+		return char as string
+	})
 
 /**
  * Whether a value could be read as `url(`: character references are already
  * decoded; CSS comments and backslash escapes are removed or decoded here.
  */
 const usesUrlFunction = (value: string): boolean =>
-	/url\(/i.test(decodeCssEscapes(value.replace(/\/\*[\s\S]*?\*\//g, "")))
+	CSS_URL.test(decodeCssEscapes(value.replace(CSS_COMMENT, "")))
 
 export type DirectPlan =
 	| { ok: true; id: string; rewritten: string | null }

@@ -17,6 +17,13 @@
   unchanged — pinned by a differential fuzz against the previous
   implementation (`tests/fuzzScopeSvgIds.test.ts`) as well as the existing
   suite.
+- **`react-svg generate --direct` parses and plans each file about 20–30%
+  faster.** The strict XML reader scans by character code instead of
+  allocating a string per character, and the direct-reference planner no
+  longer rebuilds its regexes per attribute. Measured on the fixture in
+  `tests/bench/readXml.bench.ts`: readXml 98µs → 68µs per 4.4KB file,
+  planDirectSvg 255µs → 201µs. Parsing is unchanged, verified by the existing
+  suite.
 
 ## 3.2.2
 

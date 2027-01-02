@@ -30,27 +30,50 @@ const PREDEFINED_ENTITIES: Record<string, string> = {
 	apos: "'",
 }
 
-const isSpace = (char: string | undefined): boolean =>
-	char === " " ||
-	char === "\t" ||
-	char === "\n" ||
-	char === "\r" ||
-	char === "\f"
+// Code-unit predicates. A NaN code — a read past the end — is false in all of
+// them, so a loop that scans off the string terminates on its own.
+const isSpaceCode = (code: number): boolean =>
+	code === 0x20 ||
+	code === 0x09 ||
+	code === 0x0a ||
+	code === 0x0d ||
+	code === 0x0c
 
-const isNameStartChar = (char: string | undefined): boolean =>
-	char !== undefined &&
-	(/[A-Za-z_]/.test(char) ||
-		(char.charCodeAt(0) >= 0xc0 && char.charCodeAt(0) <= 0xff))
+const isNameStartCode = (code: number): boolean =>
+	(code >= 65 && code <= 90) ||
+	(code >= 97 && code <= 122) ||
+	code === 95 ||
+	(code >= 0xc0 && code <= 0xff)
 
-const isNameChar = (char: string | undefined): boolean =>
-	char !== undefined &&
-	(isNameStartChar(char) ||
-		/[0-9.-]/.test(char) ||
-		(char.charCodeAt(0) >= 0xb7 && char.charCodeAt(0) <= 0xff))
+const isNameCharCode = (code: number): boolean =>
+	isNameStartCode(code) ||
+	(code >= 0x30 && code <= 0x39) ||
+	code === 0x2e ||
+	code === 0x2d ||
+	(code >= 0xb7 && code <= 0xff)
+
+const isHexDigitCode = (code: number): boolean =>
+	(code >= 0x30 && code <= 0x39) ||
+	(code >= 0x61 && code <= 0x66) ||
+	(code >= 0x41 && code <= 0x46)
+
+const isDecDigitCode = (code: number): boolean => code >= 0x30 && code <= 0x39
 
 const skipSpaceAt = (source: string, at: number): number => {
 	let scan = at
-	while (isSpace(source[scan])) scan++
+	while (isSpaceCode(source.charCodeAt(scan))) scan++
+	return scan
+}
+
+/** Index just past the run of name characters and colons at `at`. */
+const skipNameAt = (source: string, at: number): number => {
+	let scan = at
+	while (
+		isNameCharCode(source.charCodeAt(scan)) ||
+		source.charCodeAt(scan) === 0x3a /* : */
+	) {
+		scan++
+	}
 	return scan
 }
 
@@ -66,13 +89,13 @@ type Reference = { value: string; end: number }
 
 /** A reference at `&`: one of the five predefined entities or a valid numeric one. */
 const readReference = (source: string, at: number): Reference | null => {
-	if (source[at + 1] === "#") {
-		const hex = source[at + 2] === "x"
+	if (source.charCodeAt(at + 1) === 0x23 /* # */) {
+		const hex = source.charCodeAt(at + 2) === 0x78 /* x */
 		const start = at + (hex ? 3 : 2)
-		const digits = hex ? /[0-9a-fA-F]/ : /[0-9]/
+		const isDigit = hex ? isHexDigitCode : isDecDigitCode
 		let scan = start
-		while (digits.test(source[scan] ?? "")) scan++
-		if (scan === start || source[scan] !== ";") return null
+		while (isDigit(source.charCodeAt(scan))) scan++
+		if (scan === start || source.charCodeAt(scan) !== 0x3b /* ; */) return null
 		const text = source.slice(start, scan)
 		if (text.length > (hex ? 6 : 7)) return null
 		const code = parseInt(text, hex ? 16 : 10)
@@ -81,35 +104,39 @@ const readReference = (source: string, at: number): Reference | null => {
 	}
 
 	let scan = at + 1
-	while (isNameChar(source[scan])) scan++
+	while (isNameCharCode(source.charCodeAt(scan))) scan++
 	const name = source.slice(at + 1, scan)
-	if (source[scan] !== ";" || !(name in PREDEFINED_ENTITIES)) return null
+	if (
+		source.charCodeAt(scan) !== 0x3b /* ; */ ||
+		!(name in PREDEFINED_ENTITIES)
+	)
+		return null
 	return { value: PREDEFINED_ENTITIES[name] as string, end: scan + 1 }
 }
 
 /** Reads a quoted attribute value from its opening quote. */
 const readAttributeValue = (source: string, at: number): Reference | null => {
-	const quote = source[at]
-	if (quote !== '"' && quote !== "'") return null
+	const quote = source.charCodeAt(at)
+	if (quote !== 0x22 /* " */ && quote !== 0x27 /* ' */) return null
 	let scan = at + 1
 	let value = ""
 
 	while (scan < source.length) {
-		const char = source[scan] as string
-		if (char === quote) return { value, end: scan + 1 }
-		if (char === "<") return null
-		if (char === "&") {
+		const code = source.charCodeAt(scan)
+		if (code === quote) return { value, end: scan + 1 }
+		if (code === 0x3c /* < */) return null
+		if (code === 0x26 /* & */) {
 			const reference = readReference(source, scan)
 			if (!reference) return null
 			value += reference.value
 			scan = reference.end
 			continue
 		}
-		const code = source.codePointAt(scan) as number
-		if (!isXmlChar(code)) return null
-		const whole = String.fromCodePoint(code)
-		value += char === "\r" || char === "\n" || char === "\t" ? " " : whole
-		scan += whole.length
+		const whole = source.codePointAt(scan) as number
+		if (!isXmlChar(whole)) return null
+		const char = String.fromCodePoint(whole)
+		value += code === 0x0d || code === 0x0a || code === 0x09 ? " " : char
+		scan += char.length
 	}
 
 	return null
@@ -126,12 +153,12 @@ type ParsedTag = {
 
 const validQualifiedName = (name: string): boolean => {
 	const colon = name.indexOf(":")
-	if (colon === -1) return isNameStartChar(name[0])
+	if (colon === -1) return isNameStartCode(name.charCodeAt(0))
 	return (
 		colon > 0 &&
-		isNameStartChar(name[0]) &&
+		isNameStartCode(name.charCodeAt(0)) &&
 		!name.slice(colon + 1).includes(":") &&
-		isNameStartChar(name[colon + 1])
+		isNameStartCode(name.charCodeAt(colon + 1))
 	)
 }
 
@@ -141,8 +168,8 @@ const readTag = (
 	start: number,
 ): ParsedTag | "fail" | { duplicate: string } => {
 	let scan = start + 1
-	if (!isNameStartChar(source[scan])) return "fail"
-	while (isNameChar(source[scan]) || source[scan] === ":") scan++
+	if (!isNameStartCode(source.charCodeAt(scan))) return "fail"
+	scan = skipNameAt(source, scan)
 	const name = source.slice(start + 1, scan)
 	if (!validQualifiedName(name)) return "fail"
 	const nameEnd = scan
@@ -152,7 +179,7 @@ const readTag = (
 	for (;;) {
 		const before = scan
 		scan = skipSpaceAt(source, scan)
-		if (source[scan] === ">") {
+		if (source.charCodeAt(scan) === 0x3e /* > */) {
 			return {
 				name,
 				attributes,
@@ -162,7 +189,7 @@ const readTag = (
 				selfClosing: false,
 			}
 		}
-		if (source.slice(scan, scan + 2) === "/>") {
+		if (source.startsWith("/>", scan)) {
 			return {
 				name,
 				attributes,
@@ -175,13 +202,13 @@ const readTag = (
 		if (scan === before) return "fail"
 
 		const attributeStart = scan
-		if (!isNameStartChar(source[scan])) return "fail"
-		while (isNameChar(source[scan]) || source[scan] === ":") scan++
+		if (!isNameStartCode(source.charCodeAt(scan))) return "fail"
+		scan = skipNameAt(source, scan)
 		const attribute = source.slice(attributeStart, scan)
 		if (!validQualifiedName(attribute)) return "fail"
 
 		scan = skipSpaceAt(source, scan)
-		if (source[scan] !== "=") return "fail"
+		if (source.charCodeAt(scan) !== 0x3d /* = */) return "fail"
 		scan = skipSpaceAt(source, scan + 1)
 
 		const read = readAttributeValue(source, scan)
@@ -198,11 +225,11 @@ const readCloseTag = (
 	start: number,
 ): { name: string; end: number } | null => {
 	let scan = start + 2
-	if (!isNameStartChar(source[scan])) return null
-	while (isNameChar(source[scan]) || source[scan] === ":") scan++
+	if (!isNameStartCode(source.charCodeAt(scan))) return null
+	scan = skipNameAt(source, scan)
 	const name = source.slice(start + 2, scan)
 	scan = skipSpaceAt(source, scan)
-	if (source[scan] !== ">") return null
+	if (source.charCodeAt(scan) !== 0x3e /* > */) return null
 	return { name, end: scan + 1 }
 }
 
@@ -217,8 +244,8 @@ const readProcessingInstruction = (
 	start: number,
 ): number | null => {
 	let scan = start + 2
-	if (!isNameStartChar(source[scan])) return null
-	while (isNameChar(source[scan])) scan++
+	if (!isNameStartCode(source.charCodeAt(scan))) return null
+	while (isNameCharCode(source.charCodeAt(scan))) scan++
 	const target = source.slice(start + 2, scan)
 	if (target.toLowerCase() === "xml") return null
 	const end = source.indexOf("?>", scan)
@@ -230,19 +257,19 @@ const readDoctype = (
 	start: number,
 ): { end: number; hasSubset: boolean } | null => {
 	let scan = start + "<!DOCTYPE".length
-	if (!isSpace(source[scan])) return null
-	let quote: string | undefined
+	if (!isSpaceCode(source.charCodeAt(scan))) return null
+	let quote: number | undefined
 	let hasSubset = false
 
 	while (scan < source.length) {
-		const char = source[scan] as string
-		if (quote) {
-			if (char === quote) quote = undefined
-		} else if (char === '"' || char === "'") {
-			quote = char
-		} else if (char === "[") {
+		const code = source.charCodeAt(scan)
+		if (quote !== undefined) {
+			if (code === quote) quote = undefined
+		} else if (code === 0x22 /* " */ || code === 0x27 /* ' */) {
+			quote = code
+		} else if (code === 0x5b /* [ */) {
 			hasSubset = true
-		} else if (char === ">") {
+		} else if (code === 0x3e /* > */) {
 			return { end: scan + 1, hasSubset }
 		}
 		scan++
@@ -260,18 +287,18 @@ const readCdata = (source: string, start: number): number | null => {
 const readText = (source: string, start: number): number => {
 	let scan = start
 	while (scan < source.length) {
-		const char = source[scan] as string
-		if (char === "<") return scan
-		if (char === "&") {
+		const code = source.charCodeAt(scan)
+		if (code === 0x3c /* < */) return scan
+		if (code === 0x26 /* & */) {
 			const reference = readReference(source, scan)
 			if (!reference) return -1
 			scan = reference.end
 			continue
 		}
-		if (char === "]" && source.slice(scan, scan + 3) === "]]>") return -1
-		const code = source.codePointAt(scan) as number
-		if (!isXmlChar(code)) return -1
-		scan += code > 0xffff ? 2 : 1
+		if (code === 0x5d /* ] */ && source.startsWith("]]>", scan)) return -1
+		const whole = source.codePointAt(scan) as number
+		if (!isXmlChar(whole)) return -1
+		scan += whole > 0xffff ? 2 : 1
 	}
 	return scan
 }
@@ -352,7 +379,10 @@ export const readXml = (source: string): XmlResult => {
 	const bad = (): XmlResult => ({ ok: false, reason: "not well-formed XML" })
 	let at = source.charCodeAt(0) === 0xfeff ? 1 : 0
 
-	if (source.startsWith("<?xml", at) && isSpace(source[at + 5])) {
+	if (
+		source.startsWith("<?xml", at) &&
+		isSpaceCode(source.charCodeAt(at + 5))
+	) {
 		const declaration = readXmlDeclaration(source, at)
 		if (!declaration) return bad()
 		if (declaration.nonUtf8)
@@ -404,7 +434,7 @@ export const readXml = (source: string): XmlResult => {
 			return { ok: true, document: { root, elements, rootEnd } }
 		}
 
-		if (source[at] !== "<") {
+		if (source.charCodeAt(at) !== 0x3c /* < */) {
 			const end = readText(source, at)
 			if (end === -1) return bad()
 			if (stack.length === 0) {
@@ -465,7 +495,7 @@ export const readXml = (source: string): XmlResult => {
 				if (
 					!prefix ||
 					prefix.includes(":") ||
-					!isNameStartChar(prefix) ||
+					!isNameStartCode(prefix.charCodeAt(0)) ||
 					!value
 				) {
 					return bad()
