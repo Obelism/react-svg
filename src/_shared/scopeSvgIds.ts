@@ -26,42 +26,56 @@ const CDATA_WRAPPED = /^(\s*<!\[CDATA\[)([\s\S]*?)(\]\]>\s*)$/
 const ID_ATTRIBUTE = /\sid\s*=/
 const HASH_VALUE = /href\s*=\s*["']#/
 const TIMING_ATTRIBUTE = /\s(?:begin|end)\s*=/
-const URL_FUNCTION = "url("
-const ARIA_PREFIX = "aria-"
+const URL_FUNCTION = /url\(/
+const ARIA_PREFIX = /aria-/
 
 /**
- * The same question per tag: does it declare an id or hold any reference? One
- * scan answers it, and a boring tag — the vast majority — skips its attribute
- * walk entirely. The alternatives start with four different characters, so the
- * engine dispatches on the first byte it sees.
+ * The same question per tag, asked of every gate pattern above at once: does
+ * it declare an id or hold any reference? One scan answers it, and a boring
+ * tag — the vast majority — skips its attribute walk entirely. Built from
+ * the gate patterns, so a reference kind added to one gate reaches both.
  */
-const INTERESTING_TAG = /\s(?:id|begin|end)\s*=|url\(|href\s*=\s*["']#|aria-/
+const INTERESTING_TAG = new RegExp(
+	[ID_ATTRIBUTE, TIMING_ATTRIBUTE, HASH_VALUE, ARIA_PREFIX, URL_FUNCTION]
+		.map((pattern) => pattern.source)
+		.join("|"),
+)
 
 const foldCase = (code: number): number =>
 	code >= 65 && code <= 90 ? code + 32 : code
 
-/** `/^<style[\s>/]/i`, without the regex. */
+/** The exact `\s` class, so a charCode test accepts what the regexes above do. */
+const isSpaceCode = (code: number): boolean =>
+	code === 0x20 ||
+	(code >= 0x09 && code <= 0x0d) ||
+	code === 0xa0 ||
+	code === 0x1680 ||
+	(code >= 0x2000 && code <= 0x200a) ||
+	code === 0x2028 ||
+	code === 0x2029 ||
+	code === 0x202f ||
+	code === 0x205f ||
+	code === 0x3000 ||
+	code === 0xfeff
+
+/** `/^<style[\s>/]/i`, whose fold and `\s` the charCodes above mirror. */
 const isStyleToken = (token: string): boolean => {
 	if (
-		foldCase(token.charCodeAt(0)) !== 60 ||
-		foldCase(token.charCodeAt(1)) !== 115 ||
-		foldCase(token.charCodeAt(2)) !== 116 ||
-		foldCase(token.charCodeAt(3)) !== 121 ||
-		foldCase(token.charCodeAt(4)) !== 108 ||
-		foldCase(token.charCodeAt(5)) !== 101
+		foldCase(token.charCodeAt(0)) !== 60 /* < */ ||
+		foldCase(token.charCodeAt(1)) !== 115 /* s */ ||
+		foldCase(token.charCodeAt(2)) !== 116 /* t */ ||
+		foldCase(token.charCodeAt(3)) !== 121 /* y */ ||
+		foldCase(token.charCodeAt(4)) !== 108 /* l */ ||
+		foldCase(token.charCodeAt(5)) !== 101 /* e */
 	) {
 		return false
 	}
 	const seventh = token.charCodeAt(6)
 	return (
-		seventh === 62 ||
-		seventh === 47 ||
-		seventh === 0x20 ||
-		(seventh >= 0x09 && seventh <= 0x0d)
+		seventh === 62 /* > */ || seventh === 47 /* / */ || isSpaceCode(seventh)
 	)
 }
 
-/** `/^<[A-Za-z]/`, without the regex. */
 const isTagToken = (token: string): boolean => {
 	const code = token.charCodeAt(1)
 	return (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
@@ -72,7 +86,7 @@ const isTagToken = (token: string): boolean => {
  * it does not touch stays byte for byte.
  */
 const rewriteAttributes = (tag: string, onAttribute: OnAttribute): string => {
-	const hasUrl = tag.includes(URL_FUNCTION)
+	const hasUrl = URL_FUNCTION.test(tag)
 
 	ATTRIBUTE.lastIndex = 0
 	let out = ""
@@ -110,7 +124,7 @@ const processStyleTag = (
 	tag: string,
 	onAttribute: OnAttribute,
 	onStyle: OnStyle,
-	build: boolean,
+	rewrite: boolean,
 ): string => {
 	const open = tag.indexOf(">")
 	const openTag = tag.slice(0, open + 1)
@@ -121,7 +135,7 @@ const processStyleTag = (
 		? (cdata[1] as string) + onStyle(cdata[2] as string) + (cdata[3] as string)
 		: onStyle(body)
 
-	return build ? `${head}${css}</style>` : tag
+	return rewrite ? `${head}${css}</style>` : tag
 }
 
 /**
@@ -134,8 +148,8 @@ const walk = (
 	markup: string,
 	onAttribute: OnAttribute,
 	onStyle: OnStyle,
-	build: boolean,
-	interesting: number[],
+	rewrite: boolean,
+	interestingOffsets: number[],
 ): string => {
 	TOKEN.lastIndex = 0
 	let out = ""
@@ -151,25 +165,25 @@ const walk = (
 
 		if (isStyleToken(token)) {
 			// style bodies and selectors can always change in a rewrite
-			if (build) {
-				if (interesting[cursor] === index) cursor++
+			if (rewrite) {
+				if (interestingOffsets[cursor] === index) cursor++
 			} else {
-				interesting.push(index)
+				interestingOffsets.push(index)
 			}
-			next = processStyleTag(token, onAttribute, onStyle, build)
+			next = processStyleTag(token, onAttribute, onStyle, rewrite)
 		} else if (isTagToken(token)) {
-			if (build) {
-				if (interesting[cursor] === index) {
+			if (rewrite) {
+				if (interestingOffsets[cursor] === index) {
 					cursor++
 					next = rewriteAttributes(token, onAttribute)
 				}
 			} else if (INTERESTING_TAG.test(token)) {
-				interesting.push(index)
+				interestingOffsets.push(index)
 				next = rewriteAttributes(token, onAttribute)
 			}
 		}
 
-		if (build && next !== token) {
+		if (rewrite && next !== token) {
 			if (clean) {
 				out = markup.slice(0, index)
 				clean = false
@@ -227,9 +241,7 @@ const mapRefs = (
 			(_whole, separator: string, space: string, id: string) =>
 				`${separator}${space}${onId(id)}`,
 		)
-	return hasUrl && value.includes(URL_FUNCTION)
-		? mapUrlRefs(value, onId)
-		: value
+	return hasUrl && URL_FUNCTION.test(value) ? mapUrlRefs(value, onId) : value
 }
 
 /**
@@ -240,9 +252,9 @@ const mapRefs = (
 export const scopeSvgIds = (markup: string, url: string): string => {
 	if (!ID_ATTRIBUTE.test(markup)) return markup
 	if (
-		!markup.includes(URL_FUNCTION) &&
+		!URL_FUNCTION.test(markup) &&
 		!HASH_VALUE.test(markup) &&
-		!markup.includes(ARIA_PREFIX) &&
+		!ARIA_PREFIX.test(markup) &&
 		!TIMING_ATTRIBUTE.test(markup)
 	) {
 		return markup
@@ -254,7 +266,7 @@ export const scopeSvgIds = (markup: string, url: string): string => {
 		referenced.add(id)
 		return id
 	}
-	const interesting: number[] = []
+	const interestingOffsets: number[] = []
 
 	walk(
 		markup,
@@ -266,11 +278,11 @@ export const scopeSvgIds = (markup: string, url: string): string => {
 			return mapRefs(name, value, collect, hasUrl)
 		},
 		(css) => {
-			if (css.includes(URL_FUNCTION)) mapUrlRefs(css, collect)
+			if (URL_FUNCTION.test(css)) mapUrlRefs(css, collect)
 			return css
 		},
 		false,
-		interesting,
+		interestingOffsets,
 	)
 
 	const renamedIds = new Set<string>()
@@ -287,12 +299,12 @@ export const scopeSvgIds = (markup: string, url: string): string => {
 			name === "id" ? renamed(value) : mapRefs(name, value, renamed, hasUrl),
 		(css) => {
 			let out = css
-			if (out.includes(URL_FUNCTION)) out = mapUrlRefs(out, renamed)
+			if (URL_FUNCTION.test(out)) out = mapUrlRefs(out, renamed)
 			if (out.includes("#"))
 				out = out.replace(SELECTOR, (_whole, id: string) => `#${renamed(id)}`)
 			return out
 		},
 		true,
-		interesting,
+		interestingOffsets,
 	)
 }

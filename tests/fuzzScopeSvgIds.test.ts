@@ -5,7 +5,9 @@ import { scopeSvgIds } from "../src/_shared/scopeSvgIds"
 const ATTRIBUTE_ORACLE =
 	/(\s+)([^\s=/>]+)(\s*=\s*)(?:(")([^"]*)(")|(')([^']*)('))/g
 
-const attributeOf = (match: RegExpExecArray) => {
+const attributeOf = (
+	match: RegExpExecArray,
+): { quote: string; value: string } => {
 	const quoted = match[4] !== undefined
 	return {
 		quote: (quoted ? match[4] : match[7]) as string,
@@ -221,6 +223,11 @@ const ATTRS = [
 	" begin",
 	" end",
 	" id",
+	// exotic \s: a charCode test that narrows the class would misparse these
+	' id\u00A0="g"',
+	" id\u2003='a'",
+	' fill\u2028="url(#a)"',
+	' xlink:href\uFEFF="#g"',
 ]
 
 const TAGS = [
@@ -266,6 +273,8 @@ const STYLE_BODIES = [
 	"url(#g) url('#a')",
 ]
 
+const EXOTIC_SPACES = ["\u00A0", "\u2003", "\u2028", "\uFEFF"]
+
 const rawTag = (): string => {
 	const name = pick(TAGS)
 	let tag = `<${name}`
@@ -282,6 +291,9 @@ const rawTag = (): string => {
 const piece = (): string => {
 	const roll = rand()
 	if (roll < 0.55) return rawTag()
+	if (roll < 0.6)
+		// a style token with exotic `\s` where its grammar allows whitespace
+		return `<style${pick(EXOTIC_SPACES)}>${pick(STYLE_BODIES)}</style>`
 	if (roll < 0.62) return `</${pick(TAGS)}>`
 	if (roll < 0.7) return `<!-- ${pick(TEXTS)} ${pick(ATTRS)} -->`
 	if (roll < 0.76) return `<![CDATA[ ${pick(TEXTS)} ${pick(ATTRS)} ]]>`
