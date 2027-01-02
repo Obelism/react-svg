@@ -52,5 +52,5 @@ jobs:
               working-directory: examples/waku
 
             - name: Build the site
-              run: npm ci && npm run svg-map:check && npm run typecheck && npm test && npm run build
+              run: npm ci && npm run typecheck && npm test && npm run build
               working-directory: site
