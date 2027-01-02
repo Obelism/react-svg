@@ -1,26 +1,40 @@
 # React SVG
 
-> A performant way to load and show SVG in React applications.
+**SVG icons in React that stay files. Show them by name, under 5 kB gzipped.**
 
-[Documentation](https://svg.obelism.studio)
+[Website](https://www.obelism.studio/open-source/react-svg) ·
+[Docs](https://svg.obelism.studio/docs) ·
+[npm](https://www.npmjs.com/package/@obelism/react-svg)
 
 <p>
     <a aria-label="NPM version" href="https://www.npmjs.com/package/@obelism/react-svg">
         <img alt="" src="https://badgen.net/npm/v/@obelism/react-svg">
-    </a>
-    <a aria-label="Package size" href="https://bundlephobia.com/result?p=@obelism/react-svg">
-        <img alt="" src="https://badgen.net/bundlephobia/minzip/@obelism/react-svg">
     </a>
     <a aria-label="License" href="https://github.com/Obelism/react-SVG/blob/main/LICENSE">
         <img alt="" src="https://badgen.net/npm/license/@obelism/react-svg">
     </a>
 </p>
 
-The concept is to provide a minimal API to render SVGs without needing to convert them to React components. This library support three ways to show SVGs;
+[![One file, bag.svg, shown in four places of a shop: a bag link, a button, an empty state and an order status.](https://raw.githubusercontent.com/Obelism/react-svg/main/.github/images/hero.webp)](https://www.obelism.studio/open-source/react-svg)
 
-- **Image**, it uses an image element to lazy load the SVG while provider the correct aspect ratio at all times. The most performant way of loading but doesn't give any context to the loaded SVG.
-- **Reference**, Using a global definition. This lazy loads the SVG in the provider and makes it possible to reference it in multiple places. This has the advantage of having the SVG in the DOM once and displaying it multiple times. This still works with contextual properties like; `fill: currentColor` in multiple places. A good middle ground between performance and control.
-- **Inline**, When specific parts of the SVG need to be controlled, nothing beats inlining the SVG. However, with that comes the drawback that when the same SVG is shown in multiple places, its full markup is added to the DOM once for every usage.
+```sh
+npm install @obelism/react-svg
+```
+
+Render SVGs without turning them into React components. There are three ways to show one, and you pick one per icon:
+
+![Three render types side by side. Link keeps one copy in the page, inline a copy per place, external is an image.](https://raw.githubusercontent.com/Obelism/react-svg/main/.github/images/types.webp)
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="https://raw.githubusercontent.com/Obelism/react-svg/main/.github/images/names.webp" alt="An editor completes the name of an icon with bag, boots, cap and tee."><br><b>Typed names.</b> A misspelled name is a type error.</td>
+<td width="50%" valign="top"><img src="https://raw.githubusercontent.com/Obelism/react-svg/main/.github/images/files.webp" alt="The generate command turns four SVG files into a map with their names and sizes."><br><b>Generated from a folder.</b> One command reads your SVGs and writes their names and sizes.</td>
+</tr>
+</table>
+
+- **External** (`external`) is a lazy loaded image with the right aspect ratio. The fastest to load, but the page can't style what is in it.
+- **Link** (`link`, the default) puts the SVG in the page once and refers to it wherever you show it. It still follows `fill: currentColor` in each place. A good middle ground between speed and control.
+- **Inline** (`inline`) lets you style every part of the SVG. Its full markup is in the page once for every place you show it.
 
 ## Quick start
 
