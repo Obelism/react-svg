@@ -3,7 +3,7 @@
 **SVG icons in React that stay files. Show them by name, under 5 kB gzipped.**
 
 [Website](https://www.obelism.studio/open-source/react-svg) ·
-[Docs](https://svg.obelism.studio/docs) ·
+[Docs](https://www.obelism.studio/docs/react-svg) ·
 [npm](https://www.npmjs.com/package/@obelism/react-svg)
 
 <p>
