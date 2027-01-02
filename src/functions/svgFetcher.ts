@@ -18,7 +18,7 @@ export class SvgContentError extends Error {
 	}
 }
 
-const isHtmlDocument = (body: string): boolean => {
+export const isHtmlDocument = (body: string): boolean => {
 	const start = body
 		.replace(/^\uFEFF/, "")
 		.replace(/^(?:\s|<!--[\s\S]*?-->|<\?xml[\s\S]*?\?>)*/i, "")

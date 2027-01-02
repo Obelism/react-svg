@@ -1,16 +1,7 @@
-type OnAttribute = (name: string, value: string) => string
+type OnAttribute = (name: string, value: string, hasUrl: boolean) => string
 type OnStyle = (css: string) => string
 
-const ATTRIBUTE = /(\s+)([^\s=/>]+)(\s*=\s*)(?:(")([^"]*)(")|(')([^']*)('))/g
-
-/** Groups in ATTRIBUTE: 1 space, 2 name, 3 `=`, 4-6 double-quoted, 7-9 single-quoted. */
-const attributeOf = (match: RegExpExecArray) => {
-	const quoted = match[4] !== undefined
-	return {
-		quote: (quoted ? match[4] : match[7]) as string,
-		value: (quoted ? match[5] : match[8]) as string,
-	}
-}
+const ATTRIBUTE = /(?:\s+)([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g
 
 const TOKEN = new RegExp(
 	[
@@ -23,67 +14,176 @@ const TOKEN = new RegExp(
 	"gi",
 )
 
+const CDATA_WRAPPED = /^(\s*<!\[CDATA\[)([\s\S]*?)(\]\]>\s*)$/
+
+/**
+ * Necessary bytes for a rename: an `id` attribute, and a value or css that can
+ * reference one. Both are supersets of what the walk would find, so they only
+ * ever skip work, never change it. Most icon files have neither and skip the
+ * walk entirely; anchored to `href`, the hash form also stays a superset while
+ * hex colours stop tripping it.
+ */
+const ID_ATTRIBUTE = /\sid\s*=/
+const HASH_VALUE = /href\s*=\s*["']#/
+const TIMING_ATTRIBUTE = /\s(?:begin|end)\s*=/
+const URL_FUNCTION = "url("
+const ARIA_PREFIX = "aria-"
+
+/**
+ * The same question per tag: does it declare an id or hold any reference? One
+ * scan answers it, and a boring tag — the vast majority — skips its attribute
+ * walk entirely. The alternatives start with four different characters, so the
+ * engine dispatches on the first byte it sees.
+ */
+const INTERESTING_TAG = /\s(?:id|begin|end)\s*=|url\(|href\s*=\s*["']#|aria-/
+
+const foldCase = (code: number): number =>
+	code >= 65 && code <= 90 ? code + 32 : code
+
+/** `/^<style[\s>/]/i`, without the regex. */
+const isStyleToken = (token: string): boolean => {
+	if (
+		foldCase(token.charCodeAt(0)) !== 60 ||
+		foldCase(token.charCodeAt(1)) !== 115 ||
+		foldCase(token.charCodeAt(2)) !== 116 ||
+		foldCase(token.charCodeAt(3)) !== 121 ||
+		foldCase(token.charCodeAt(4)) !== 108 ||
+		foldCase(token.charCodeAt(5)) !== 101
+	) {
+		return false
+	}
+	const seventh = token.charCodeAt(6)
+	return (
+		seventh === 62 ||
+		seventh === 47 ||
+		seventh === 0x20 ||
+		(seventh >= 0x09 && seventh <= 0x0d)
+	)
+}
+
+/** `/^<[A-Za-z]/`, without the regex. */
+const isTagToken = (token: string): boolean => {
+	const code = token.charCodeAt(1)
+	return (code >= 65 && code <= 90) || (code >= 97 && code <= 122)
+}
+
+/**
+ * The attributes of one tag the caller already found interesting. Everything
+ * it does not touch stays byte for byte.
+ */
 const rewriteAttributes = (tag: string, onAttribute: OnAttribute): string => {
+	const hasUrl = tag.includes(URL_FUNCTION)
+
 	ATTRIBUTE.lastIndex = 0
 	let out = ""
 	let last = 0
+	let clean = true
 	let match = ATTRIBUTE.exec(tag)
+
 	while (match !== null) {
-		const name = match[2] as string
-		const { quote, value } = attributeOf(match)
-		const next = onAttribute(name, value)
-		out +=
-			tag.slice(last, (match.index as number) + (match[1] as string).length) +
-			name +
-			match[3] +
-			quote +
-			next +
-			quote
-		last = match.index + match[0].length
+		const name = match[1] as string
+		const value = (match[2] ?? match[3]) as string
+		const next = onAttribute(name, value, hasUrl)
+		const end = match.index + match[0].length
+
+		if (next !== value) {
+			// The opening quote: everything the match covers before it stays.
+			const quoteAt = end - value.length - 2
+			const quote = tag[quoteAt] as string
+			if (clean) {
+				out = tag.slice(0, quoteAt)
+				clean = false
+			} else {
+				out += tag.slice(last, quoteAt)
+			}
+			out += quote + next + quote
+			last = end
+		}
+
 		match = ATTRIBUTE.exec(tag)
 	}
-	return out + tag.slice(last)
+
+	return clean ? tag : out + tag.slice(last)
 }
 
-const rewriteStyleTag = (
+const processStyleTag = (
 	tag: string,
 	onAttribute: OnAttribute,
 	onStyle: OnStyle,
+	build: boolean,
 ): string => {
 	const open = tag.indexOf(">")
 	const openTag = tag.slice(0, open + 1)
+	const head = rewriteAttributes(openTag, onAttribute)
 	const body = tag.slice(open + 1, tag.lastIndexOf("</"))
-	const cdata = /^(\s*<!\[CDATA\[)([\s\S]*?)(\]\]>\s*)$/.exec(body)
+	const cdata = CDATA_WRAPPED.exec(body)
 	const css = cdata
-		? (cdata[1] as string) + onStyle(cdata[2] as string) + cdata[3]
+		? (cdata[1] as string) + onStyle(cdata[2] as string) + (cdata[3] as string)
 		: onStyle(body)
-	return `${rewriteAttributes(openTag, onAttribute)}${css}</style>`
+
+	return build ? `${head}${css}</style>` : tag
 }
 
-/** One pass over the markup, leaving everything it does not touch byte for byte. */
+/**
+ * One pass over the markup, leaving everything it does not touch byte for
+ * byte. Both passes walk the same tokens in the same order, so the collect
+ * pass records where the interesting tags sit and the rewrite pass consults
+ * that list instead of scanning for them again.
+ */
 const walk = (
 	markup: string,
 	onAttribute: OnAttribute,
 	onStyle: OnStyle,
+	build: boolean,
+	interesting: number[],
 ): string => {
 	TOKEN.lastIndex = 0
 	let out = ""
 	let last = 0
+	let clean = true
+	let cursor = 0
 	let match = TOKEN.exec(markup)
+
 	while (match !== null) {
 		const token = match[0]
-		out += markup.slice(last, match.index)
-		if (/^<style[\s>/]/i.test(token)) {
-			out += rewriteStyleTag(token, onAttribute, onStyle)
-		} else if (/^<[A-Za-z]/.test(token)) {
-			out += rewriteAttributes(token, onAttribute)
-		} else {
-			out += token
+		const index = match.index
+		let next = token
+
+		if (isStyleToken(token)) {
+			// style bodies and selectors can always change in a rewrite
+			if (build) {
+				if (interesting[cursor] === index) cursor++
+			} else {
+				interesting.push(index)
+			}
+			next = processStyleTag(token, onAttribute, onStyle, build)
+		} else if (isTagToken(token)) {
+			if (build) {
+				if (interesting[cursor] === index) {
+					cursor++
+					next = rewriteAttributes(token, onAttribute)
+				}
+			} else if (INTERESTING_TAG.test(token)) {
+				interesting.push(index)
+				next = rewriteAttributes(token, onAttribute)
+			}
 		}
-		last = match.index + token.length
+
+		if (build && next !== token) {
+			if (clean) {
+				out = markup.slice(0, index)
+				clean = false
+			} else {
+				out += markup.slice(last, index)
+			}
+			out += next
+			last = index + token.length
+		}
+
 		match = TOKEN.exec(markup)
 	}
-	return out + markup.slice(last)
+
+	return clean ? markup : out + markup.slice(last)
 }
 
 const hashUrl = (url: string): string => {
@@ -97,6 +197,8 @@ const hashUrl = (url: string): string => {
 
 const URL_REF = /url\(\s*(?:["']|&quot;|&apos;)?#([^"')&;\s]+)/g
 const SELECTOR = /#([A-Za-z_][\w-]*)(?=[^{};]*\{)/g
+const ID_TOKENS = /\S+/g
+const TIMING_ID = /(^|;)(\s*)([^\s;.+\-\d][^;.]*)(?=\.)/g
 
 const mapUrlRefs = (text: string, onId: (id: string) => string): string =>
 	text.replace(URL_REF, (whole, id: string) =>
@@ -111,18 +213,23 @@ const mapRefs = (
 	name: string,
 	value: string,
 	onId: (id: string) => string,
+	hasUrl: boolean,
 ): string => {
 	if (name === "href" || name === "xlink:href")
-		return value.startsWith("#") ? `#${onId(value.slice(1))}` : value
-	if (ARIA_REFS.test(name)) return value.replace(/\S+/g, (id) => onId(id))
-	if (name === "begin" || name === "end")
+		return value.charCodeAt(0) === 35 ? `#${onId(value.slice(1))}` : value
+	const head = name.charCodeAt(0)
+	if (head === 97 && ARIA_REFS.test(name))
+		return value.replace(ID_TOKENS, (id) => onId(id))
+	if ((head === 98 || head === 101) && (name === "begin" || name === "end"))
 		// A leading digit or sign is a time offset such as `0.5s`, not an id.
 		return value.replace(
-			/(^|;)(\s*)([^\s;.+\-\d][^;.]*)(?=\.)/g,
+			TIMING_ID,
 			(_whole, separator: string, space: string, id: string) =>
 				`${separator}${space}${onId(id)}`,
 		)
-	return mapUrlRefs(value, onId)
+	return hasUrl && value.includes(URL_FUNCTION)
+		? mapUrlRefs(value, onId)
+		: value
 }
 
 /**
@@ -131,21 +238,39 @@ const mapRefs = (
  * Unreferenced ids are left alone: they are targeted from outside the file.
  */
 export const scopeSvgIds = (markup: string, url: string): string => {
+	if (!ID_ATTRIBUTE.test(markup)) return markup
+	if (
+		!markup.includes(URL_FUNCTION) &&
+		!HASH_VALUE.test(markup) &&
+		!markup.includes(ARIA_PREFIX) &&
+		!TIMING_ATTRIBUTE.test(markup)
+	) {
+		return markup
+	}
+
 	const declared = new Set<string>()
 	const referenced = new Set<string>()
 	const collect = (id: string): string => {
 		referenced.add(id)
 		return id
 	}
+	const interesting: number[] = []
 
 	walk(
 		markup,
-		(name, value) => {
-			if (name === "id") declared.add(value)
-			else mapRefs(name, value, collect)
-			return value
+		(name, value, hasUrl) => {
+			if (name === "id") {
+				declared.add(value)
+				return value
+			}
+			return mapRefs(name, value, collect, hasUrl)
 		},
-		(css) => mapUrlRefs(css, collect),
+		(css) => {
+			if (css.includes(URL_FUNCTION)) mapUrlRefs(css, collect)
+			return css
+		},
+		false,
+		interesting,
 	)
 
 	const renamedIds = new Set<string>()
@@ -158,12 +283,16 @@ export const scopeSvgIds = (markup: string, url: string): string => {
 
 	return walk(
 		markup,
-		(name, value) =>
-			name === "id" ? renamed(value) : mapRefs(name, value, renamed),
-		(css) =>
-			mapUrlRefs(css, renamed).replace(
-				SELECTOR,
-				(_whole, id: string) => `#${renamed(id)}`,
-			),
+		(name, value, hasUrl) =>
+			name === "id" ? renamed(value) : mapRefs(name, value, renamed, hasUrl),
+		(css) => {
+			let out = css
+			if (out.includes(URL_FUNCTION)) out = mapUrlRefs(out, renamed)
+			if (out.includes("#"))
+				out = out.replace(SELECTOR, (_whole, id: string) => `#${renamed(id)}`)
+			return out
+		},
+		true,
+		interesting,
 	)
 }
