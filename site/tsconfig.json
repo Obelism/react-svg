@@ -1,5 +1,14 @@
 {
-	"extends": "@obelism/stet/tsconfig.json",
-	"compilerOptions": { "allowImportingTsExtensions": true },
-	"include": ["src", "tests", "waku.config.ts", "worker-configuration.d.ts"]
+	"compilerOptions": {
+		"target": "ES2022",
+		"lib": ["ES2022", "WebWorker"],
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"types": [],
+		"strict": true,
+		"noEmit": true,
+		"allowImportingTsExtensions": true,
+		"skipLibCheck": true
+	},
+	"include": ["src", "tests"]
 }

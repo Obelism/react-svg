@@ -3,38 +3,18 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"dev": "waku dev",
-		"build": "waku build",
-		"preview": "waku build && wrangler dev",
-		"deploy": "waku build && wrangler deploy",
+		"dev": "wrangler dev",
+		"build": "wrangler deploy --dry-run --outdir dist",
+		"deploy": "wrangler deploy",
 		"test": "vitest run",
-		"typecheck": "wrangler types && waku router typegen && tsc --noEmit",
-		"svg-map": "react-svg generate public/svgs --out src/svg-map.ts --direct",
-		"svg-map:check": "react-svg generate public/svgs --out src/svg-map.ts --direct --check"
+		"typecheck": "tsc --noEmit"
 	},
 	"allowScripts": {
 		"esbuild": true,
 		"workerd": true
 	},
-	"dependencies": {
-		"@obelism/react-svg": "3.2.2",
-		"@obelism/stet": "0.2.0",
-		"react": "~19.3.1",
-		"react-dom": "~19.3.1",
-		"react-server-dom-webpack": "~19.3.1",
-		"waku": "1.0.0-rc.8"
-	},
 	"devDependencies": {
-		"@cloudflare/vite-plugin": "^1.72.4",
-		"@cloudflare/workers-types": "^5.20261227.1",
-		"@types/node": "^22.20.8",
-		"@types/react": "^19.3.4",
-		"@types/react-dom": "^19.3.0",
-		"@vitejs/plugin-react": "^6.4.0",
-		"marked": "^18.4.5",
-		"shiki": "^4.8.3",
 		"typescript": "^7.1.2",
-		"vite": "^8.4.6",
 		"vitest": "^5.1.2",
 		"wrangler": "^4.177.0"
 	}
